@@ -7,13 +7,16 @@
 set -euo pipefail
 KEY="$HOME/.ssh/o1s_phone"
 PHONE=user@10.21.0.2
-SSH=(ssh -t -i "$KEY" -o IdentitiesOnly=yes "$PHONE")
-
-"${SSH[@]}" 'sudo sh -s' <<'PHONE_EOF'
+SSHOPT=(-i "$KEY" -o IdentitiesOnly=yes)
+# sudo needs a terminal for its password prompt, so the phone-side part is
+# copied over first instead of being piped into sudo's stdin.
+T=$(mktemp)
+trap 'rm -f "$T"' EXIT
+cat > "$T" <<'PHONE_EOF'
 echo "== kernel: $(uname -r)"
 echo "== driver"
 lsmod | grep -E "max77693_haptic" || modprobe max77693-haptic 2>&1 || true
-dmesg | grep -iE "haptic|samsung-pwm|pwm-samsung|vib-boost" | tail -8
+dmesg | grep -iE "haptic|samsung-pwm|pwm-samsung|vib-boost|PWM QCH" | tail -8
 ls /sys/class/pwm/ 2>/dev/null
 EV=
 for d in /sys/class/input/event*; do
@@ -46,3 +49,5 @@ U=$(id -u user)
 sudo -u user XDG_RUNTIME_DIR=/run/user/$U DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$U/bus \
   fbcli -E phone-incoming-call -t 2 2>&1 | tail -2 || true
 PHONE_EOF
+scp -q "${SSHOPT[@]}" "$T" "$PHONE:/tmp/o1s-test-vibrator.sh"
+ssh -t "${SSHOPT[@]}" "$PHONE" 'sudo sh /tmp/o1s-test-vibrator.sh; rm -f /tmp/o1s-test-vibrator.sh'

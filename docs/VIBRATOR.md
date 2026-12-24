@@ -40,9 +40,14 @@ Status: kernel and DT support written 2026-12-24. Builds, but has NOT been teste
 
 ## If it doesn't buzz
 
-- `dmesg | grep -i pwm`: if the PWM probe fails or hangs, the PERIC0 PWM clock
-  gate may be off. The stock driver enables `GATE_PERIC0_TOP1_QCH_PWM`, and we
-  rely on hardware auto clock gating.
+- `dmesg | grep -iE "pwm|PWM QCH"`: the PWM timer's clock is the CMU_PERIC0
+  Q-channel `PERIC0_TOP1_QCH_PWM` (0x10400000 + 0x3044). Mainline has no
+  CMU_PERIC0 driver, so `o1s_pwm_qch_init` in `exynos-s2mpu.c` does what
+  Samsung's CAL does: if the Q-channel is in manual mode (bit 0 clear) it sets
+  CLOCK_REQ (bit 1) before the PWM driver probes. The boot log line
+  `o1s: PWM QCH <before> -> <after>` shows the register. If the PWM probe still
+  hangs or the phone reboots there, remove the `vib_pwm` node (status =
+  "disabled") and report that line.
 - Weak buzz: the frequency may be off. Try other stock frequencies (the
   `haptic,frequency` table is in 0.1 Hz: 159.5, 120, 150, 200, 180, 200, 200 Hz).
   Period in ns = 78125000 / value.
