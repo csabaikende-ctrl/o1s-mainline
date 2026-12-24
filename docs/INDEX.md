@@ -5,4 +5,6 @@
 - [`PITFALLS.md`](PITFALLS.md) — Curated hardware bring-up pitfalls, root causes, and preventions.
 - [`STATUS.md`](STATUS.md) — Current bring-up status, verification records per system, open work, and blockers.
 - [`UPSTREAM.md`](UPSTREAM.md) — Catalogue of upstream `t2s-mainline-linux` implementations: fork point, per-subsystem design, caveats, binary payloads, and the phased `o1s` porting plan.
-- [FINGERPRINT-NOTES.md](FINGERPRINT-NOTES.md): fingerprint plan notes (not started)
+- [`FINGERPRINT-NOTES.md`](FINGERPRINT-NOTES.md) — Fingerprint: qbt2000 and TEEGRIS tzdev ported (build only), next steps.
+- [`VIBRATOR.md`](VIBRATOR.md) — Vibrator: MAX77705 haptic over the Exynos PWM, testing and troubleshooting.
+- [`ROM.md`](ROM.md) — Miku-Picked UI device tree branches for the helper app and the encryption switch.

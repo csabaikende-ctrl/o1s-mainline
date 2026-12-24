@@ -1,91 +1,147 @@
 <h1 align="center">o1s-mainline</h1>
 
 <p align="center">
-  Mainline Linux (7.3-rc5) port for the Samsung Galaxy S21 (SM-G991B, Exynos 2100, codename <code>o1s</code>), running Arch Linux ARM and GNOME natively on UFS storage.
+  Mainline Linux <b>7.4</b> for the Samsung Galaxy S21 (SM-G991B, Exynos 2100, codename <code>o1s</code>): Arch Linux ARM with the Denial Mobile shell, next to Android.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Leandro-74/o1s-mainline">English</a> | <a href="README.pt-BR.md">Português</a>
+  <img src="docs/screenshots/helper-03-home-ready.png" width="220" alt="S21 Linux Helper app">
+  &nbsp;
+  <img src="docs/screenshots/linux-01-phoc-starting-qemu.png" width="220" alt="Linux booting">
 </p>
 
-> ⚠️ Experimental hardware bring-up. Only ever flash the `boot` partition. Never write `sboot`, `pit`, `modem`, `efs`, `sec_efs`, or `cpefs`.
+> ⚠️ **Experimental.** Only ever write the **recovery** partition (and, for the
+> native install, files inside Android's `/data`). Never write `sboot`, `pit`,
+> `modem`, `efs`, `sec_efs` or `cpefs`. Flash with
+> [Brokkr](https://github.com/Gabriel2392/brokkr-flash), **AP slot only**.
 
 ## About
 
-This project brings bare-metal mainline Linux to the Samsung Galaxy S21 (`SM-G991B`, `o1s`) so the device can run as a portable Linux desktop or server. It is derived from [t2s-mainline-linux](https://github.com/jimmycarles9991-glitch/t2s-mainline-linux) for the Galaxy S21+ (`SM-G996B`) and adapts the device tree, power rails, and build tooling for `o1s`.
+Linux lives in the phone's **recovery** slot. Android stays on `boot`,
+untouched. A normal power-on starts Android, and **Volume Up + Power** starts
+Linux. The root filesystem comes either from the PC over USB (**tethered**,
+nothing on the phone changes) or from an image file in Android's `/data`
+(**native**, no PC needed).
 
-## Features
+This repository holds the kernel patches, the device tree, the root image
+build, the tools and the **S21 Linux Helper** Android app that installs and
+boots Linux from the phone. It builds on
+[Leandro-74/o1s-mainline](https://github.com/Leandro-74/o1s-mainline), which
+was derived from [t2s-mainline-linux](https://github.com/jimmycarles9991-glitch/t2s-mainline-linux)
+(Galaxy S21+).
 
-- Boot mainline Linux `7.3-rc5` natively via an AArch64 boot stub packed into the `boot` partition
-- Run GPU-accelerated Wayland graphics on Mali-G78 using Panfrost and Mesa
-- Use internal UFS 3.1 storage natively (`/dev/sda34`) without an Android layer
-- Output video to external monitors over USB-C DisplayPort Alt Mode
-- Connect over Wi-Fi (BCM4375B1 PCIe), Bluetooth (BCM4375B1 UART), USB-C OTG host, and USB Ethernet/SSH
-- Monitor battery, USB-PD charging, thermal zones, backlight brightness (`s6e3fab-bl`), buttons, and rear LED torch
+## What works
 
-## Requirements
+| Works | Notes |
+| --- | --- |
+| Display (120 Hz), touch, GPU (Mali-G78, OpenGL ES 3.1) | Panfrost with a G78-patched Mesa |
+| Vulkan (experimental) | PanVK for Bifrost v9, per app: `panvk-run <app>` |
+| Wi-Fi, Bluetooth | Per-phone Bluetooth address from the serial number |
+| Speakers | |
+| Auto-rotate, auto-brightness, proximity | Samsung sensor hub (SSP/BBD) driver and the stock `lhd` runtime |
+| Battery, charging, thermal throttling | |
+| Denial Mobile shell, Phosh as fallback | |
+| Android apps and Google Play | Droidloom |
+| Steam (native ARM64 client) | Big Picture works |
+| Remote desktop | wayvnc over USB or Tailscale |
+| Reboot to Android / download mode | reboot-mode DT node |
 
-- Samsung Galaxy S21 (`SM-G991B`, Exynos 2100) with an unlocked bootloader
-- Arch Linux `x86_64` build host with `aarch64-linux-gnu-gcc`, `clang`, `lld`, `dtc`, `bc`, `bison`, `flex`, `openssl`, `pahole`, `xz`, `python3`, `adb`, and `heimdall`
-- A clean `boot.img` backup from your own device
-- Proprietary Wi-Fi, Bluetooth, and touchscreen firmware extracted from your own device (see [`firmware/README.md`](firmware/README.md))
+**Written but not yet tested on the phone:**
+- vibrator: MAX77705 haptic over the Exynos PWM, see [`docs/VIBRATOR.md`](docs/VIBRATOR.md)
+- fingerprint: qbt2000 and TEEGRIS `tzdev` drivers build, but nothing is installed; see [`docs/FINGERPRINT-NOTES.md`](docs/FINGERPRINT-NOTES.md)
 
-## Installation
+**Not yet:** cameras, modem (calls, SMS, mobile data).
+
+## Quick start (tethered, no changes to Android)
+
+1. Flash `artifacts/odin/o1s-recovery-tethered.tar.md5` with Brokkr, AP slot only.
+2. On the PC, keep this running:
+   ```bash
+   sudo tools/tether-root.sh
+   ```
+3. Power the phone off, then hold **Volume Up + Power**.
+
+The full guide covers the native install, the helper app, getting back to stock
+and sharing an image: [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md).
+
+## Building
 
 ```bash
-git clone https://github.com/Leandro-74/o1s-mainline.git
+git clone https://github.com/csabaikende-ctrl/o1s-mainline.git
 cd o1s-mainline
-git clone --depth 1 --revision e767a4ea70a3992c37ed604157d32f0dfbf9b1e3 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git linux
+git clone https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git linux
+cd linux && git checkout v7.4
+git am --keep-cr ../kernel/patches/o1s-7.4-tree/000*.patch
+git apply ../kernel/patches/o1s-7.4-tree/9999-o1s-working-tree.patch
+cd ..
 ```
 
-Place a static `aarch64` `busybox` binary at `artifacts/busybox` and your device firmware blobs in `firmware/` as described in [`firmware/README.md`](firmware/README.md).
-
-## Usage
-
-Build the kernel `Image`, device tree (`exynos2100-o1s.dtb`), and flashable boot image:
+Then:
 
 ```bash
-STOCK=/path/to/boot-stock.img ./tools/build.sh
+KERNEL_LLVM=1 STOCK=/path/to/your/boot.img tools/build.sh   # kernel, modules, DTB
+tools/build-recovery.sh                                     # tethered recovery image + Odin tar
+O1S_ROOT=data tools/build-recovery.sh                       # native recovery image
+sudo tools/build-rootfs.sh                                  # Arch Linux ARM root image
 ```
 
-Flash only the `boot` partition in Download Mode:
+- `STOCK` is a `boot.img` backup from your own phone.
+- Firmware (Wi-Fi, Bluetooth, touch, audio DSP, sensor hub) must come from your
+  own device or ROM. None is shipped: see [`firmware/README.md`](firmware/README.md).
+- The kernel patches are explained in
+  [`kernel/patches/o1s-7.4-tree/README.md`](kernel/patches/o1s-7.4-tree/README.md).
 
-```bash
-sudo heimdall flash --BOOT artifacts/boot-o1s-mainline.img
-```
+## S21 Linux Helper and the ROM
 
-### First run
+The helper app (`helper-app/`) installs Linux into `/data/o1s-linux`, lets you
+choose its size, flashes or restores the recovery kernel, and quick-boots into
+Linux. It works three ways:
+- through a ROM-side service (Miku-Picked UI with the helper built in)
+- with root
+- or it tells you it can do neither
 
-1. Boot the device with USB connected to the host PC.
-2. Configure the host USB Ethernet interface with `10.21.0.1/24` and NAT.
-3. Stream `ArchLinuxARM-aarch64-latest.tar.gz` to `10.21.0.2:2324` for a safe `tmpfs` boot, or format `/dev/sda34` as `ext4` with an Arch Linux ARM rootfs for persistent native boot.
-4. Connect via `ssh root@10.21.0.2`.
+The ROM changes are on `picked-16` branches of the o1s and universal2100-common
+device trees: see [`docs/ROM.md`](docs/ROM.md). A native install needs a ROM
+built with `EXYNOS2100_METADATA_ENCRYPTION=false`.
 
 ## Project structure
 
 ```text
 o1s-mainline/
-├── bootloader/       # AArch64 boot stub and Android boot image packer
-├── docs/             # Project documentation (start at docs/INDEX.md)
-├── firmware/         # Instructions for device-extracted firmware (no blobs shipped)
-├── kernel/           # Exynos 2100 patches, config fragments, drivers, and o1s DTS
-├── mesa/             # Panfrost Mali-G78 patch script
-├── rootfs/           # Initramfs PID 1 and rootfs mount script
-├── tools/            # Build and flash scripts
-├── CHANGELOG.md
-├── LICENSE
-├── README.md
-└── README.pt-BR.md
+├── bootloader/   # boot stub and Android boot image packer
+├── docs/         # user guide, status, hardware notes, screenshots, demo video
+├── firmware/     # how to extract firmware from your own device (no blobs)
+├── helper-app/   # S21 Linux Helper app and its root-side service
+├── kernel/       # config fragments, drivers, o1s DTS, patches for Linux 7.4
+├── mesa/         # Panfrost Mali-G78 patch script
+├── rootfs/       # initramfs and root image files
+└── tools/        # build, flash, tether, install and test scripts
 ```
 
-## How it works
+## Documentation
 
-Samsung S-Boot initializes DRAM and the `s6e3fab` AMOLED display, then loads the `boot` partition. The `bootloader/stub.bin` payload unmasks the DECON hardware trigger and hands execution to the mainline `aarch64` kernel with `exynos2100-o1s.dtb`. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/STATUS.md`](docs/STATUS.md) for hardware details and current bring-up state.
+- [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md): booting, tethered and native
+  install, everyday use, back to stock
+- [`docs/STATUS.md`](docs/STATUS.md): per-subsystem bring-up status
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): boot flow, kernel and DTS layout
+- [`docs/PITFALLS.md`](docs/PITFALLS.md): bring-up pitfalls and their fixes
+- [`docs/INDEX.md`](docs/INDEX.md): everything else
 
-## Contributing
+[README.pt-BR.md](README.pt-BR.md) is older and still describes the 7.3
+boot-partition flow.
 
-Found a bug or have an idea? Open an [issue](https://github.com/Leandro-74/o1s-mainline/issues) or send a pull request.
+## Credits
+
+- [Leandro-74/o1s-mainline](https://github.com/Leandro-74/o1s-mainline) and
+  [t2s-mainline-linux](https://github.com/jimmycarles9991-glitch/t2s-mainline-linux):
+  the port this builds on
+- Samsung's open-source kernel (via the LineageOS / Miku-Picked UI Exynos 2100
+  trees): sensor hub, fingerprint and TEEGRIS drivers
+- [exy2100](https://github.com/exy2100) and Macktherealonereally: Exynos 2100
+  device trees and sources
+- [Denial Mobile](https://github.com/denialwm/denial), Droidloom, Mesa
+  (Panfrost/PanVK) and [Brokkr](https://github.com/Gabriel2392/brokkr-flash)
 
 ## License
 
-This project is licensed under the GPL-2.0 license. See the [LICENSE](LICENSE) file for details.
+GPL-2.0. See [LICENSE](LICENSE).

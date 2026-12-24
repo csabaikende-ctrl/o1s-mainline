@@ -1,8 +1,7 @@
 # S21 Linux: user guide
 
 Mainline Linux 7.4 with Arch Linux ARM on the Galaxy S21 (SM-G991B, `o1s`),
-next to Android. This guide covers the current setup; the top-level README
-still describes the older boot-partition flow.
+next to Android. This guide covers the current setup.
 
 > Experimental. Only ever write the **recovery** partition (and, for the
 > native install, files inside Android's `/data`). Never write `sboot`, `pit`,
