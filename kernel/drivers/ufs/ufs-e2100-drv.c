@@ -232,6 +232,14 @@ static int e2100_pwr_change_notify(struct ufs_hba *hba, enum ufs_notify_change_s
 		dev_info(ufs->dev, "cal pre_pmc -> %d (G%u L%u)\n", ret, gear, lane);
 		break;
 	case POST_CHANGE:
+		/*
+		 * Since 7.4 the core always pairs PRE_CHANGE with POST_CHANGE and
+		 * passes NULL when the gear switch failed: nothing to apply.
+		 */
+		if (!pwr) {
+			dev_warn(ufs->dev, "power mode change failed, skipping post_pmc\n");
+			return 0;
+		}
 		p->active_tx_lane = pwr->lane_tx;
 		p->active_rx_lane = pwr->lane_rx;
 		ret = ufs_cal_post_pmc(p);

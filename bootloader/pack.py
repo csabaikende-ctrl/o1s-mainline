@@ -77,6 +77,15 @@ def main():
         if end + 0x400000 > addrs['raddr'] > addrs['kaddr']:
             sys.exit('kernel + stub + ~4 MiB bss would overlap the ramdisk load address')
 
+    if not addrs:                                # v3+: load addresses come from the bootloader, not the header.
+        # o1s BoardConfig: base 0x80000000, kernel_offset 0x80000, ramdisk_offset 0x4000000.
+        # S-Boot loads the ramdisk after the kernel section; a kernel section reaching
+        # 0x84000000 would get its tail (Image end / DTB) overwritten by the ramdisk.
+        kaddr, raddr = 0x80080000, 0x84000000
+        end = kaddr + len(newk)
+        print('v3: kernel section 0x%x-0x%x, ramdisk at 0x%x (%.1f MiB headroom)' % (kaddr, end, raddr, (raddr - end) / 2**20))
+        if end > raddr:
+            sys.exit('kernel section (stub + Image + DTB) would overlap the ramdisk load address')
     blobs[0] = ('kernel', newk)
     out = bytearray(b[:page])
     struct.pack_into('<I', out, 8, len(newk))

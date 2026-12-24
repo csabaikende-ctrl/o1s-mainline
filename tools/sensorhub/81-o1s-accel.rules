@@ -1,0 +1,10 @@
+# The SSP accelerometer has a scan buffer but no IIO trigger; let
+# iio-sensor-proxy poll its in_accel_*_raw values instead.
+# The hub reports Android axes; rotate X/Y by 180 degrees for iio-sensor-proxy.
+SUBSYSTEM=="iio", ATTR{name}=="accelerometer_sensor", ENV{IIO_SENSOR_PROXY_TYPE}="iio-poll-accel", ENV{ACCEL_MOUNT_MATRIX}="-1, 0, 0; 0, -1, 0; 0, 0, 1"
+# Ambient light (auto-brightness): the calibrated light_sensor reports lux;
+# keep iio-sensor-proxy away from its uncalibrated twin.
+SUBSYSTEM=="iio", ATTR{name}=="light_sensor", ENV{IIO_SENSOR_PROXY_TYPE}="iio-poll-als"
+SUBSYSTEM=="iio", ATTR{name}=="uncal_light_sensor", ENV{IIO_SENSOR_PROXY_TYPE}=""
+# Proximity: in_proximity_raw is the hub's near/far decision as 0 or 100.
+SUBSYSTEM=="iio", ATTR{name}=="proximity_sensor", ENV{IIO_SENSOR_PROXY_TYPE}="iio-poll-proximity", ENV{PROXIMITY_NEAR_LEVEL}="50"

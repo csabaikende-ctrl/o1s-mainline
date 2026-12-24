@@ -1,0 +1,32 @@
+From f4ed3e702191dc1525e7145e6d159543472a0070 Mon Sep 17 00:00:00 2001
+From: o1s port <o1s-port@localhost>
+Date: Mon, 21 Dec 2026 00:00:42 +0100
+Subject: [PATCH 6/9] scsi: ufs: e2100: handle NULL params on failed power mode
+ change (7.4 core)
+
+---
+ drivers/ufs/host/ufs-e2100-drv.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/drivers/ufs/host/ufs-e2100-drv.c b/drivers/ufs/host/ufs-e2100-drv.c
+index 3109b051f1..70e0bac593 100644
+--- a/drivers/ufs/host/ufs-e2100-drv.c
++++ b/drivers/ufs/host/ufs-e2100-drv.c
+@@ -232,6 +232,14 @@ static int e2100_pwr_change_notify(struct ufs_hba *hba, enum ufs_notify_change_s
+ 		dev_info(ufs->dev, "cal pre_pmc -> %d (G%u L%u)\n", ret, gear, lane);
+ 		break;
+ 	case POST_CHANGE:
++		/*
++		 * Since 7.4 the core always pairs PRE_CHANGE with POST_CHANGE and
++		 * passes NULL when the gear switch failed: nothing to apply.
++		 */
++		if (!pwr) {
++			dev_warn(ufs->dev, "power mode change failed, skipping post_pmc\n");
++			return 0;
++		}
+ 		p->active_tx_lane = pwr->lane_tx;
+ 		p->active_rx_lane = pwr->lane_rx;
+ 		ret = ufs_cal_post_pmc(p);
+-- 
+2.56.1
+

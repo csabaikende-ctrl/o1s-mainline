@@ -1,0 +1,4 @@
+# o1s vibrator: Exynos PWM timer channel 0 -> MAX77705 haptic driver (LRA).
+CONFIG_PWM=y
+CONFIG_PWM_SAMSUNG=y
+CONFIG_INPUT_MAX77693_HAPTIC=m

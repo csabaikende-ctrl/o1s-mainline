@@ -1,0 +1,16 @@
+#!/bin/sh
+# Prepare the Broadcom sensor hub before lhd starts (o1s-sensorhub.service).
+# Loads the driver; o1s-sensorhub-enable configures the hub once lhd has
+# loaded its firmware.
+set -u
+if mountpoint -q /efs 2>/dev/null; then
+	echo "o1s-sensorhub: /efs is mounted, refusing to start" >&2
+	exit 1
+fi
+modprobe broadcom-sensorhub || exit 1
+for i in $(seq 1 50); do
+	[ -c /dev/bbd_control ] && [ -e /sys/class/sensors/ssp_sensor/ssp_control ] && break
+	sleep 0.1
+done
+mkdir -p /var/log/lhd /var/lib/lhd
+echo "o1s-sensorhub: driver loaded"

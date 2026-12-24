@@ -1,0 +1,18 @@
+# S21 Linux Helper: data folder for the native Linux install and the
+# privileged helper service the app triggers through sys.o1s.linux.req.
+
+on post-fs-data
+    # encryption=None: Linux has to read rootfs.img without Android's keys.
+    mkdir /data/o1s-linux 0755 root system encryption=None
+    mkdir /data/o1s-linux/incoming 0777 root system
+    mkdir /data/o1s-linux/backup 0700 root root
+    restorecon_recursive /data/o1s-linux
+
+service o1s_linux_helper /system_ext/bin/o1s-linux-helper --from-prop
+    user root
+    group root system
+    disabled
+    oneshot
+
+on property:sys.o1s.linux.req=*
+    start o1s_linux_helper

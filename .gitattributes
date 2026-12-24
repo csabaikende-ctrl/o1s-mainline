@@ -12,3 +12,4 @@
 # The intree patch contains two CRLF BBD headers that must stay byte-exact
 # (upstream c619f31); text normalization would silently corrupt them.
 kernel/patches/0100-t2s-intree.patch -text
+kernel/patches/o1s-7.4-tree/*.patch -text

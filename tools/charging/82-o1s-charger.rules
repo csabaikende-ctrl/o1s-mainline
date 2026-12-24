@@ -1,0 +1,2 @@
+# Re-evaluate charger current limits on every plug/unplug.
+SUBSYSTEM=="power_supply", KERNEL=="max77705-charger", ACTION=="change", RUN+="/usr/bin/systemctl --no-block restart o1s-charge-limits.service"

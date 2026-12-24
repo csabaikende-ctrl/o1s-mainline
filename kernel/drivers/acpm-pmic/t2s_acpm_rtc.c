@@ -230,6 +230,12 @@ static int t2s_tz_get_temp(struct thermal_zone_device *tz, int *temp)
 	mutex_unlock(&t2s_dvfs_lock);
 	if (ret)
 		return ret;
+	/*
+	 * The critical trip below powers the phone off; never let an implausible
+	 * sample (ACPM glitch, unpowered sensor) trigger it.
+	 */
+	if (t < -40 || t > 150)
+		return -ENODATA;
 	*temp = t * 1000;
 	return 0;
 }
@@ -243,17 +249,37 @@ static void t2s_tz_register(void)
 	static const char *const names[8] = {
 		"big", "mid", "little", "g3d", "isp", "npu", "cp", "tz7"
 	};
+	/*
+	 * Critical trip on the CPU clusters and the GPU: an orderly shutdown at
+	 * 105 C. No cooling devices are bound (DVFS transitions are unsafe on
+	 * this SoC), and ACPM has no trip interrupt, so poll once per second.
+	 * The other sensors stay tripless.
+	 */
+	static const struct thermal_trip crit_trip[] = {
+		{ .temperature = 105000, .hysteresis = 0,
+		  .type = THERMAL_TRIP_CRITICAL },
+	};
 	int i;
 
 	for (i = 0; i < 7; i++) {
 		struct thermal_zone_device *tz;
+		bool crit = i <= 3;	/* big, mid, little, g3d */
 
-		tz = thermal_tripless_zone_device_register(names[i],
-						  (void *)(uintptr_t)i,
-						  &t2s_tz_ops, NULL);
-		if (IS_ERR(tz))
+		if (crit)
+			tz = thermal_zone_device_register_with_trips(names[i],
+					crit_trip, ARRAY_SIZE(crit_trip),
+					(void *)(uintptr_t)i, &t2s_tz_ops,
+					NULL, 0, 1000);
+		else
+			tz = thermal_tripless_zone_device_register(names[i],
+					(void *)(uintptr_t)i, &t2s_tz_ops, NULL);
+		if (IS_ERR(tz)) {
 			pr_err("t2s-tmu: zone %s register failed %ld\n",
 			       names[i], PTR_ERR(tz));
+			continue;
+		}
+		if (crit && thermal_zone_device_enable(tz))
+			pr_err("t2s-tmu: zone %s enable failed\n", names[i]);
 	}
 }
 

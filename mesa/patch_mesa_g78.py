@@ -3,7 +3,7 @@
 import os, shutil, sys
 P = "src/panfrost/model/pan_model.c"
 src = open(P).read()
-if '"G78"' in src: sys.exit("G78 already present")
+if 'PAN_PROD_ID(9, 2, 2)' in src: sys.exit("G78 (9,2,2) already present")
 if os.path.exists(P + ".pre-g78"): sys.exit("already patched")
 anchor = '   VALHALL_MODEL(PAN_PROD_ID(10, 8, 7), 0, "G610",'
 if src.count(anchor) != 1: sys.exit("anchor not unique")

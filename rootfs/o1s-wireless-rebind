@@ -1,0 +1,49 @@
+#!/bin/sh
+# o1s-wireless-rebind - re-probe the BCM4375 Wi-Fi (PCIe) and Bluetooth (UART)
+# once the real root filesystem is mounted.
+#
+# Both drivers first probe from the initramfs, where their firmware does not
+# exist: brcmfmac then releases the PCIe device entirely, and hci_uart_bcm
+# comes up without its patch file. The original service only re-bound a
+# driver that was still attached and looked for Bluetooth under the wrong
+# driver name, so neither ever recovered. This binds brcmfmac whether or not
+# it is attached, and restarts the hci_uart_bcm serial device.
+#
+# Needs the kernel fix that resolves firmware against PID 1's root
+# (fs/kernel_read_file.c, 7.4.0-o1s4+ build #12 or later).
+
+WIFI=0000:01:00.0
+PCIDEV=/sys/bus/pci/devices/$WIFI
+BTDRV=/sys/bus/serial/drivers/hci_uart_bcm
+
+i=0
+while [ ! -e "$PCIDEV" ] && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done
+
+if [ -e "$PCIDEV" ]; then
+  if [ -e "$PCIDEV/driver" ]; then
+    echo "$WIFI" > "$PCIDEV/driver/unbind" 2>/dev/null
+    sleep 1
+  fi
+  if echo "$WIFI" > /sys/bus/pci/drivers/brcmfmac/bind 2>/dev/null; then
+    echo "o1s-wireless-rebind: Wi-Fi ($WIFI) bound to brcmfmac"
+  else
+    echo "o1s-wireless-rebind: binding Wi-Fi ($WIFI) failed" >&2
+  fi
+else
+  echo "o1s-wireless-rebind: no Wi-Fi PCIe device"
+fi
+
+if [ -d "$BTDRV" ]; then
+  for d in "$BTDRV"/serial*; do
+    [ -e "$d" ] || continue
+    n=$(basename "$d")
+    echo "$n" > "$BTDRV/unbind" 2>/dev/null
+    sleep 1
+    if echo "$n" > "$BTDRV/bind" 2>/dev/null; then
+      echo "o1s-wireless-rebind: Bluetooth ($n) restarted"
+    else
+      echo "o1s-wireless-rebind: restarting Bluetooth ($n) failed" >&2
+    fi
+  done
+fi
+exit 0

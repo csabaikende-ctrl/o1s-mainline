@@ -73,3 +73,20 @@ built-in.a
 Thumbs.db
 nul
 __pycache__/
+
+# Build outputs and local signing keys (never commit keys)
+/helper-app/out/
+/helper-app/keys/
+*.apk
+*.apk.idsig
+*.p12
+*.jks
+*.keystore
+*.pk8
+*.o
+*.ko
+*.mod
+*.mod.c
+*.cmd
+modules.order
+Module.symvers

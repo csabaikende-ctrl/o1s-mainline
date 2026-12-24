@@ -1,0 +1,48 @@
+#!/bin/sh
+# Set the MAX77705 input and charge current for the attached source,
+# using the stock o1s cable-info table (r21 device tree):
+#   SDP (computer port)  500 mA in / 500 mA charge
+#   CDP                 1500 mA in / 1500 mA charge
+#   DCP (wall charger)  1650 mA in / 2100 mA charge  (5 V, no PD/AFC yet)
+# Without a BC1.2 signature the Type-C Rp advertisement decides
+# (default 500 mA, 1.5 A, 3.0 A -> capped at the 1650 mA DCP limit).
+# The driver's AICL handler still lowers the input limit if VBUS sags.
+set -u
+CHG=/sys/class/power_supply/max77705-charger
+REGS=/sys/kernel/debug/t2s-muic/regs
+STATE=/run/o1s-charge-limits.state
+log() { echo "o1s-charge-limits: $*"; }
+
+[ -d "$CHG" ] || { log "no charger"; exit 0; }
+if [ "$(cat $CHG/online 2>/dev/null)" != 1 ]; then
+	rm -f "$STATE"
+	log "no input"
+	exit 0
+fi
+
+# BC1.2 detection finishes about a second after attach.
+sleep 2
+reg() { awk -v r="$1" '$1 == r { print $NF }' "$REGS" 2>/dev/null; }
+bc=$(reg BC_STATUS); cc=$(reg CC_STATUS0)
+bc=$(( ${bc:-0} & 3 )); cci=$(( (${cc:-0} >> 4) & 3 ))
+
+case $bc in
+3) type=DCP; ilim=1650; ichg=2100 ;;
+2) type=CDP; ilim=1500; ichg=1500 ;;
+*) case $cci in
+   3) type="Type-C 3.0A"; ilim=1650; ichg=2100 ;;
+   2) type="Type-C 1.5A"; ilim=1500; ichg=1500 ;;
+   *) type=SDP; ilim=500; ichg=500 ;;
+   esac ;;
+esac
+
+key="$bc $cci"
+if [ -f "$STATE" ] && [ "$(cat "$STATE")" = "$key" ]; then
+	exit 0	# same source: leave any AICL reduction alone
+fi
+
+# The driver reads the input limit back one 25 mA step higher than written.
+echo $(( (ilim - 25) * 1000 )) > $CHG/input_current_limit
+echo $(( ichg * 1000 )) > $CHG/constant_charge_current
+echo "$key" > "$STATE"
+log "$type: input $(( $(cat $CHG/input_current_limit) / 1000 )) mA, charge $(( $(cat $CHG/constant_charge_current) / 1000 )) mA"

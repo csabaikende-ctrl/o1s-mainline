@@ -1,0 +1,7 @@
+# S21 Linux Helper app (platform-signed): stage images into
+# /data/o1s-linux/incoming, read the helper's result, trigger the helper.
+allow platform_app system_data_root_file:dir search;
+allow platform_app o1s_linux_data_file:dir rw_dir_perms;
+allow platform_app o1s_linux_data_file:file { create rw_file_perms };
+set_prop(platform_app, o1s_linux_prop)
+get_prop(platform_app, o1s_linux_ro_prop)

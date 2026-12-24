@@ -1,0 +1,75 @@
+#!/usr/bin/python3 -I
+"""o1s-autobrightness - switch Denial's automatic brightness on or off.
+
+Denial's display panel only offers the switch when its own sensor service
+(steinerd) runs, but the shell itself also follows iio-sensor-proxy's light
+sensor, which is what the Galaxy S21 port uses. Denial reloads its settings
+file live when the revision changes, so this flips display.automaticBrightness
+there and shows the result as a notification.
+
+Usage: o1s-autobrightness [toggle|on|off|status]   (default: toggle)
+"""
+import json
+import os
+import subprocess
+import sys
+
+PATH = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
+                    "denial", "settings.json")
+
+
+def load():
+    try:
+        with open(PATH) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+
+
+def save(doc):
+    os.makedirs(os.path.dirname(PATH), mode=0o700, exist_ok=True)
+    doc["revision"] = int(doc.get("revision", 0)) + 1
+    tmp = PATH + ".o1s-tmp"
+    with open(tmp, "w") as f:
+        json.dump(doc, f, indent=2)
+        f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, PATH)
+
+
+def notify(on):
+    try:
+        subprocess.run(["notify-send", "-a", "Auto brightness", "-i", "display-brightness-symbolic",
+                        "-t", "2500", "Auto brightness " + ("on" if on else "off"),
+                        "The screen follows the light around you." if on
+                        else "Brightness stays where you set it."],
+                       timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "toggle"
+    if cmd not in ("toggle", "on", "off", "status"):
+        print(__doc__.strip().splitlines()[-1], file=sys.stderr)
+        return 2
+    doc = load()
+    cur = bool(doc.get("display", {}).get("automaticBrightness", False))
+    if cmd == "status":
+        print("on" if cur else "off")
+        return 0
+    new = (not cur) if cmd == "toggle" else (cmd == "on")
+    if new != cur:
+        if not isinstance(doc.get("display"), dict):
+            doc["display"] = {}
+        doc["display"]["automaticBrightness"] = new
+        save(doc)
+    print("on" if new else "off")
+    notify(new)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

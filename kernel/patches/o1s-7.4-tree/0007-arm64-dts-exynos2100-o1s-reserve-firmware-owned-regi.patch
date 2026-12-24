@@ -1,0 +1,59 @@
+From 1f781c64c65faac83fca087762591065f651e676 Mon Sep 17 00:00:00 2001
+From: o1s port <o1s-port@localhost>
+Date: Mon, 21 Dec 2026 00:02:35 +0100
+Subject: [PATCH 7/9] arm64: dts: exynos2100-o1s: reserve firmware-owned
+ regions from the live DT
+
+---
+ arch/arm64/boot/dts/exynos/exynos2100-o1s.dts | 35 +++++++++++++++++++
+ 1 file changed, 35 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos2100-o1s.dts b/arch/arm64/boot/dts/exynos/exynos2100-o1s.dts
+index 0ed688867c..4442ffd591 100644
+--- a/arch/arm64/boot/dts/exynos/exynos2100-o1s.dts
++++ b/arch/arm64/boot/dts/exynos/exynos2100-o1s.dts
+@@ -343,6 +343,41 @@ abox_rmem: abox-rmem@88d800000 {
+ 			no-map;
+ 		};
+ 
++		/*
++		 * Regions the stock firmware keeps using while Linux runs, taken
++		 * from the live o1s /proc/device-tree/reserved-memory (Lineage,
++		 * 2026-12). Without these they were ordinary RAM here:
++		 *   seclog_mem / log_teegris: secure-world (EL3 / TEEGRIS) log
++		 *   buffers, written asynchronously by the TEE.
++		 *   sec_debug_next: no-map in stock, written by LK/EL3 on resets.
++		 *   secure_camera_heap: TZ may protect it; CPU access then faults.
++		 *   camera_rmem, stock ramoops: small, kept out for the same reason.
++		 */
++		seclog_mem@c3000000 {
++			reg = <0x0 0xc3000000 0x0 0x80000>;
++			no-map;
++		};
++		log_teegris@f4b00000 {
++			reg = <0x0 0xf4b00000 0x0 0x10000>;
++			no-map;
++		};
++		sec_debug_next@91200000 {
++			reg = <0x0 0x91200000 0x0 0x1000000>;
++			no-map;
++		};
++		secure_camera_heap@96000000 {
++			reg = <0x0 0x96000000 0x0 0x38b0000>;
++			no-map;
++		};
++		camera_rmem@ed210000 {
++			reg = <0x0 0xed210000 0x0 0x100000>;
++			no-map;
++		};
++		stock_ramoops@8f000000 {
++			reg = <0x0 0x8f000000 0x0 0x40000>;
++			no-map;
++		};
++
+ 		/* [LIVE] first bank (0x80000000-0xb89fffff): static carve-outs; the generated ranges for the other banks follow */
+ 		ram_base@80000000 {
+ 			reg = <0x0 0x80000000 0x0 0x1000>;
+-- 
+2.56.1
+

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Reboot to Android
+Comment=Restart the phone into Android
+Exec=/usr/local/bin/o1s-reboot android
+Icon=system-reboot
+Terminal=false
+Categories=System;

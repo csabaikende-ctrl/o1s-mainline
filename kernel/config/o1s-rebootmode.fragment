@@ -1,0 +1,3 @@
+# Reboot targets (Android / Linux / download mode) via the PMU INFORM3 register
+CONFIG_REBOOT_MODE=y
+CONFIG_SYSCON_REBOOT_MODE=y

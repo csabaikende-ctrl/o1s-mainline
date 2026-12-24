@@ -237,6 +237,11 @@ static const struct backlight_ops t2s_bl_ops = {
 	.get_brightness	= t2s_bl_get_brightness,
 };
 
+static void t2s_bl_iounmap(void *regs)
+{
+	iounmap((void __iomem __force *)regs);
+}
+
 static int t2s_s6e3fab_bl_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
@@ -259,7 +264,7 @@ static int t2s_s6e3fab_bl_probe(struct platform_device *pdev)
 	bl->regs = ioremap(res->start, resource_size(res));
 	if (!bl->regs)
 		return dev_err_probe(dev, -ENOMEM, "DSIM ioremap failed\n");
-	ret = devm_add_action_or_reset(dev, (void (*)(void *))iounmap, bl->regs);
+	ret = devm_add_action_or_reset(dev, t2s_bl_iounmap, (void __force *)bl->regs);
 	if (ret)
 		return ret;
 

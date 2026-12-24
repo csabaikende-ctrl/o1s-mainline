@@ -1,0 +1,38 @@
+From efc3d08fced3ab077639a8cf6f4112e9ed0c6a64 Mon Sep 17 00:00:00 2001
+From: o1s port <o1s-port@localhost>
+Date: Mon, 21 Dec 2026 00:14:30 +0100
+Subject: [PATCH 8/9] backlight: t2s_s6e3fab: typed devm iounmap action (no
+ function cast)
+
+---
+ drivers/video/backlight/t2s_s6e3fab_bl.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/video/backlight/t2s_s6e3fab_bl.c b/drivers/video/backlight/t2s_s6e3fab_bl.c
+index bbed1c9a93..c93bc2079c 100644
+--- a/drivers/video/backlight/t2s_s6e3fab_bl.c
++++ b/drivers/video/backlight/t2s_s6e3fab_bl.c
+@@ -237,6 +237,11 @@ static const struct backlight_ops t2s_bl_ops = {
+ 	.get_brightness	= t2s_bl_get_brightness,
+ };
+ 
++static void t2s_bl_iounmap(void *regs)
++{
++	iounmap((void __iomem __force *)regs);
++}
++
+ static int t2s_s6e3fab_bl_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+@@ -259,7 +264,7 @@ static int t2s_s6e3fab_bl_probe(struct platform_device *pdev)
+ 	bl->regs = ioremap(res->start, resource_size(res));
+ 	if (!bl->regs)
+ 		return dev_err_probe(dev, -ENOMEM, "DSIM ioremap failed\n");
+-	ret = devm_add_action_or_reset(dev, (void (*)(void *))iounmap, bl->regs);
++	ret = devm_add_action_or_reset(dev, t2s_bl_iounmap, (void __force *)bl->regs);
+ 	if (ret)
+ 		return ret;
+ 
+-- 
+2.56.1
+

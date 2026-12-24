@@ -1,0 +1,10 @@
+[Unit]
+Description=Set charger current limits for the attached USB source (o1s)
+After=sys-kernel-debug.mount
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/o1s-charge-limits
+
+[Install]
+WantedBy=multi-user.target

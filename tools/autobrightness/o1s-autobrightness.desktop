@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Auto brightness
+GenericName=Automatic screen brightness
+Comment=Switch automatic brightness on or off
+Exec=/usr/local/bin/o1s-autobrightness toggle
+Icon=display-brightness-symbolic
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=brightness;light;sensor;screen;display;auto;
+StartupNotify=false

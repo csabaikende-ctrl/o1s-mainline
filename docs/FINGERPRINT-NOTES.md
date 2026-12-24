@@ -1,0 +1,137 @@
+# Fingerprint on the S21 (o1s): notes
+
+Status: not started. These notes compare the S21 with the r8q (Galaxy S20 FE)
+fingerprint plan in omamobile/omamobile (`device/r8q/FINGERPRINT-PLAN.md`).
+
+## The S21's hardware and stock stack
+
+- Sensor: Qualcomm 3D Sonic (ultrasonic), `compatible = "qcom,qbt2000"` in the
+  stock device tree (`o1s_eur_openx_w01_r16.dts`, node `qbt2000`), with
+  `qcom,ipc-gpio` and `qcom,wuhb-gpio` (wake-up/finger-detect) lines.
+- Stock kernel driver: `drivers/fingerprint/qbt2000_common.c` / `qbt2000_spidev.c`.
+  Like the r8q's Goodix driver, it only handles power, reset, the finger-detect
+  interrupts and clocks; the image data goes through the secure world.
+- Secure world: Samsung TEEGRIS (Exynos), reached through Samsung's `tzdev`
+  driver (`drivers/misc/tzdev`, `/dev/tzdev`). Not Qualcomm QSEE.
+
+## What the S21's files show (from proprietary_vendor_samsung_o1s)
+
+- `vendor/lib64/libbauthserver.so` exports the same plain C API as on the
+  r8q: `ss_fingerprint_open`, `_close`, `_pre_enroll`, `_enroll`,
+  `_post_enroll`, `_authenticate`, `_enumerate`, `_remove`, `_cancel`,
+  `_request`, `_get_auth_id`, `_set_active_group`.
+- It needs `libbauthtzcommon.so`, `libteecl.so` (Samsung's TEEGRIS client),
+  `libbinder`, `libutils`, `libcutils`, `liblog`, `libcrypto` and the four
+  sensor-test libraries (egis, goodix, qfp, synaptics). All are in the vendor
+  repo or the ROM's system image.
+- `libbauthtzcommon.so` talks to the trusted app through standard GlobalPlatform
+  calls (`TEEC_InitializeContext`, `TEEC_OpenSession`, `TEEC_InvokeCommand`,
+  shared memory) plus Samsung's `TEECS_SetCluster`/`TEECS_OpenSession`.
+- The fingerprint trusted app is `vendor/tee/00000000-0000-0000-0000-46494e474502`
+  ("FINGE" in hex); TEEGRIS driver apps are in `vendor/tee/driver/`.
+
+## TEEGRIS kernel side (`tzdev`, stock Lineage kernel)
+
+- Size: 40 C files, about 285 KB (`drivers/misc/tzdev`). Self-contained:
+  SMC calls into the secure world, a character device, shared memory and
+  "inter-world" sockets. Built as a module on stock (`CONFIG_TZDEV=m`).
+- Stock options: `TEEGRIS_VERSION=4`, `TZDEV_SK_MULTICORE`, `TZLOG`,
+  `TZ_BOOT_LOG`, `TZIRS`, `TZDEV_IWI_EVENT=900`, `TZDEV_IWI_PANIC=901`,
+  `TZDEV_SWD_PANIC_IS_CRITICAL=y`, `ION_FD2PHYS=y`.
+- Mainline problems: ION is gone upstream. `ION_FD2PHYS` is an optional piece
+  (dma-buf to physical address); check whether the fingerprint path needs it
+  before porting it to dma-heaps.
+- Device tree: one node, from `exynos2100.dts`:
+  `teegris { compatible = "samsung,teegris"; interrupts = <0 0x364 4>, <0 0x365 4>; };`
+  (SPI 868 = event, SPI 869 = secure-world panic). Our DTS already reserves the
+  TEEGRIS log memory (`log_teegris@f4b00000`).
+- Safety: with `TZDEV_SWD_PANIC_IS_CRITICAL`, a secure-world panic takes the
+  whole phone down. The kernel driver itself never touches efs or RPMB;
+  secure storage goes through user-space daemons, which on stock write to efs
+  and persist. Those must be pointed at copies on userdata before any test.
+- Sensor drivers on stock: `SENSORS_QBT2000=m` and `SENSORS_FINGERPRINT_LSI=y`.
+
+## What carries over from the r8q plan
+
+- No native libfprint driver: capture, matching and template keys live in a
+  signed trusted app; the protocol is not public. Same conclusion here.
+- The bridge idea: Samsung's `libbauthserver.so` exports plain C entry points
+  (`ss_fingerprint_open`, `_enroll`, `_authenticate`, `_enumerate`, `_remove`,
+  `_cancel`). A small bionic program can call them directly and talk to fprintd,
+  skipping servicemanager, Gatekeeper and Keymaster. We already run a stock
+  bionic daemon this way for the sensor hub (`tools/sensorhub`: `linker64` +
+  `LD_PRELOAD` shim), so the same pattern fits.
+- Keep secure-storage requests on userdata copies; never let them reach efs.
+
+## What does not carry over
+
+- Their kernel work is QSEECOM (`/dev/qseecom` on `qcom_scm`). The S21 needs
+  `tzdev` for TEEGRIS instead, plus the TEEGRIS user-space pieces (trusted app
+  loader and storage daemons) from the vendor partition. Porting `tzdev` to 7.4
+  is the biggest unknown.
+- No optical-sensor work: no panel HBM spot or white mask for an ultrasonic
+  sensor. Touch "finger on sensor" events may still matter.
+
+## First steps (when picked up)
+
+1. Done: files and exports listed above. Next (needs the phone, read-only
+   adb pull of /vendor): `libteecl.so`, the TEEGRIS daemons and their init
+   .rc files, to see which ioctls and storage paths they use. They are not in
+   proprietary_vendor_samsung_o1s.
+2. Check what `tzdev` needs from the kernel (SMC interface, memory regions) and
+   whether the trusted app loads without Android's init.
+3. Only then port `qbt2000` power/IRQ handling and write the bridge.
+
+## Progress (2026-12-24)
+
+- `linux/drivers/fingerprint/`: stock `qbt2000` driver plus Samsung's
+  `fingerprint_sysfs` class, updated for 7.4 (class_create, timer and GPIO API
+  changes, void remove). Builds as two modules, out of the kernel config:
+  `make ARCH=arm64 LLVM=1 M=drivers/fingerprint modules`. Not installed or
+  loaded anywhere; the image scripts do not pick these modules up.
+  The driver only does power, pins and the finger-detect / IPC interrupts;
+  the sensor data goes through TEEGRIS.
+- `tools/fingerprint/pull-stock-tee.sh`: read-only copy of `libteecl.so`,
+  the TEE/biometrics daemons and their init scripts from stock Lineage, plus
+  the live `qbt2000` device tree node (real GPIO banks and the `VDD_BTP_1P8`
+  supply; the stock DTS only has unresolved phandles). No debugfs, no efs,
+  no block devices.
+- Still missing before a first test: a DTS node, the `tzdev` port, and the
+  user-space TEE client.
+
+## tzdev (TEEGRIS kernel driver) port, 2026-12-24
+
+`linux/drivers/misc/tzdev/` holds Samsung's tzdev, copied from the stock Lineage
+kernel and built out of tree:
+
+    make ARCH=arm64 LLVM=1 M=drivers/misc/tzdev modules
+
+The `Kbuild` file there fixes the options to the stock exynos2100/o1s values
+(TEEGRIS 4, IWI event/panic 900/901, SK multicore, TZLOG with 8 pages, TZIRS,
+boot log, secure-world panic is critical). ION_FD2PHYS is left out because ION
+no longer exists upstream. tzdev is not in drivers/misc/Makefile or Kconfig, and
+no image script installs it.
+
+Changes for 7.4:
+- `crypto/sha.h` -> `crypto/sha2.h`; `class_create()` takes one argument.
+- `get_user_pages_remote()` new signature; `KSTAT_QUERY_FLAGS` -> `AT_STATX_SYNC_AS_STAT`.
+- `get/put_online_cpus()` -> `cpus_read_lock/unlock()`.
+- `struct timespec` + `getnstimeofday()` -> `timespec64` + `ktime_get_real_ts64()`.
+- `vma->vm_flags` writes -> `vm_flags_set()/vm_flags_clear()`.
+- freezer_count()/freezer_do_not_count() removed upstream: the wait uses
+  `TASK_UNINTERRUPTIBLE | TASK_FREEZABLE` instead.
+- Android GKI VFS namespace import dropped (not upstream).
+- Unexported symbols replaced: `irq_to_desc()` -> `irq_get_irq_data()`,
+  `sched_setscheduler()` -> `sched_set_fifo()` (mid RT priority instead of the
+  maximum), `get_mm_exe_file()` -> local helper that takes `mm->exe_file`
+  under the mmap read lock.
+
+Result: tzdev.ko builds (83 KB) with only missing-prototype and two old
+upstream warnings. It has NOT been loaded on hardware.
+
+Before loading it on the phone:
+- The DTS needs the `samsung,teegris` node with interrupts `<0 0x364 4>, <0 0x365 4>`.
+- With SWD_PANIC_IS_CRITICAL a secure-world panic panics the kernel, so the
+  first load should be on a tethered boot where a reboot is harmless.
+- The user-space side (libteecl.so, tzdaemon and friends) still has to come
+  from tools/fingerprint/pull-stock-tee.sh.

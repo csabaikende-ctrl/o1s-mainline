@@ -1,0 +1,4 @@
+# Label the recovery partition so only domains allowed recovery_block_device
+# (recovery, the S21 Linux Helper service) can write it, instead of the
+# generic block_device type nothing outside init/recovery may open.
+/dev/block/platform/.+/by-name/recovery    u:object_r:recovery_block_device:s0

@@ -1,0 +1,91 @@
+From 853e54316cf525166f5651a409e5f6db4e3cf3c8 Mon Sep 17 00:00:00 2001
+From: o1s port <o1s-port@localhost>
+Date: Mon, 21 Dec 2026 13:24:20 +0100
+Subject: [PATCH 9/9] drm/exynos2100: report panel size, sleep and wake the
+ panel on disable/enable
+
+Report the 6.2-inch panel's physical size (65x144 mm) so compositors can
+derive a HiDPI scale instead of rendering at 1x.
+
+Disable now zeroes the bootloader buffer it hands scanout back to and
+puts the DDIC to sleep (DISPOFF + SLPIN); enable replays the full vendor
+displayon sequence when waking from that sleep. Previously the panel
+stayed lit showing stale buffer content when the screen was blanked.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../gpu/drm/exynos2100/exynos2100_scanout.c   | 24 +++++++++++++++++--
+ 1 file changed, 22 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/gpu/drm/exynos2100/exynos2100_scanout.c b/drivers/gpu/drm/exynos2100/exynos2100_scanout.c
+index 2f011381fb..6ca887b762 100644
+--- a/drivers/gpu/drm/exynos2100/exynos2100_scanout.c
++++ b/drivers/gpu/drm/exynos2100/exynos2100_scanout.c
+@@ -51,6 +51,8 @@ extern void t2s_dp_ext_blank(void) __attribute__((weak));
+ 
+ #define W			1080
+ #define H			2400
++#define PANEL_WIDTH_MM		65
++#define PANEL_HEIGHT_MM		144
+ #define DMA_SRC_SIZE		0x10	/* [31:16] frame height, [15:0] frame width px */
+ #define DMA_BASEADDR_Y8		0x40
+ #define DMA_SHD_OFFSET		0x400
+@@ -383,7 +385,7 @@ static void x2100_panel_sleep(struct x2100 *x)
+ 	ret |= x2100_dsim_short0(x->dsim, 0x10);	/* SLPIN */
+ 	msleep(200);
+ 	x->panel_blanked = true;
+-	dev_info(x->drm.dev, "panel sleep (shutdown) ret %d\n", ret);
++	dev_info(x->drm.dev, "panel sleep ret %d\n", ret);
+ }
+ 
+ /* Full vendor displayon (s6e3fab_displayon non-AOD branch): DSC PRA+PPS,
+@@ -606,6 +608,10 @@ static void x2100_enable(struct drm_simple_display_pipe *p,
+ {
+ 	struct x2100 *x = container_of(p, struct x2100, pipe);
+ 
++	/* Wake the DDIC only if our own disable put it to sleep; at first
++	 * enable the bootloader-lit panel is already running. */
++	if (x->panel_blanked)
++		x2100_panel_on(x);
+ 	drm_crtc_vblank_on(&p->crtc);
+ 	x2100_queue_refresh(x, drm_mode_vrefresh(&cs->mode));
+ 	if (ps->fb)
+@@ -635,10 +641,17 @@ static void x2100_disable(struct drm_simple_display_pipe *p)
+ 		x2100_finish(x, "disable");
+ 	spin_unlock_irqrestore(&x->drm.event_lock, flags);
+ 	drm_crtc_vblank_off(&p->crtc);
+-	/* Hand scanout back to the bootloader buffer and geometry (simpledrm). */
++	/* Hand scanout back to the bootloader buffer and geometry (simpledrm),
++	 * zeroed first so stale content can never be scanned, then put the
++	 * panel to sleep (DISPOFF + SLPIN). The next enable replays the full
++	 * displayon sequence. */
++	x2100_blank_boot_buffer(x);
+ 	writel(x->boot_base, x->dma + DMA_BASEADDR_Y8);
+ 	writel(x->boot_size, x->dma + DMA_SRC_SIZE);
+ 	writel(BIT(SCANOUT_WIN), x->decon + SHD_REG_UP_REQ);
++	cancel_work_sync(&x->refresh_work);
++	if (!x->panel_blanked)
++		x2100_panel_sleep(x);
+ }
+ 
+ static const struct drm_simple_display_pipe_funcs x2100_pipe_funcs = {
+@@ -655,9 +668,16 @@ static int x2100_get_modes(struct drm_connector *c)
+ 	struct drm_display_mode *m, *m120;
+ 	int count = 0;
+ 
++	/* Physical size of the 6.2" 20:9 panel (diagonal 157.5 mm). Without it
++	 * compositors cannot derive a HiDPI scale and render at 1x. */
++	c->display_info.width_mm = PANEL_WIDTH_MM;
++	c->display_info.height_mm = PANEL_HEIGHT_MM;
++
+ 	m = drm_cvt_mode(c->dev, W, H, 60, false, false, false);
+ 	if (!m)
+ 		return 0;
++	m->width_mm = PANEL_WIDTH_MM;
++	m->height_mm = PANEL_HEIGHT_MM;
+ 	m->type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED;
+ 	drm_mode_probed_add(c, m);
+ 	count++;
+-- 
+2.56.1
+

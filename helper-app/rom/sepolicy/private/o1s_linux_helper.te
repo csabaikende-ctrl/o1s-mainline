@@ -1,0 +1,32 @@
+# Privileged half of the S21 Linux Helper. Allowed to write exactly one
+# partition (recovery) and one data folder (/data/o1s-linux).
+type o1s_linux_helper, domain, coredomain;
+type o1s_linux_helper_exec, system_file_type, exec_type, file_type;
+init_daemon_domain(o1s_linux_helper)
+
+# The helper is a /system/bin/sh script using toybox tools.
+allow o1s_linux_helper shell_exec:file rx_file_perms;
+allow o1s_linux_helper { toolbox_exec system_file }:file { rx_file_perms execute_no_trans };
+# No DAC override: the app makes the images it stages world-readable.
+# chown/chmod only: the installed rootfs.img is handed from the app's uid to
+# root (mode 0600), so a later app reusing that uid cannot write to it.
+allow o1s_linux_helper self:capability { chown fowner };
+
+# Recovery partition only (by-name symlink lookup, partition size in sysfs).
+allow o1s_linux_helper block_device:dir search;
+allow o1s_linux_helper block_device:lnk_file read;
+allow o1s_linux_helper recovery_block_device:blk_file rw_file_perms;
+r_dir_file(o1s_linux_helper, sysfs)
+
+# /data/o1s-linux and free-space checks on /data.
+allow o1s_linux_helper system_data_root_file:dir search;
+allow o1s_linux_helper labeledfs:filesystem getattr;
+allow o1s_linux_helper o1s_linux_data_file:dir create_dir_perms;
+allow o1s_linux_helper o1s_linux_data_file:file create_file_perms;
+
+# Request / result properties, plus ro.crypto.* to refuse on encrypted builds.
+get_prop(o1s_linux_helper, o1s_linux_prop)
+set_prop(o1s_linux_helper, o1s_linux_prop)
+get_prop(o1s_linux_helper, vold_prop)
+# ro.product.device / ro.build.product for the device check.
+get_prop(o1s_linux_helper, build_prop)

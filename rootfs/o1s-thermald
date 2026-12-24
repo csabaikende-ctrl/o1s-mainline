@@ -1,0 +1,64 @@
+#!/bin/sh
+# o1s-thermald - userspace thermal throttling for the Galaxy S21 (o1s).
+#
+# The port's thermal zones (big, mid, little, g3d) only carry a 105 C
+# critical trip and no cooling devices: the CPU and GPU never slow down by
+# themselves, so a sustained GPU load reached 86 C within ~2 minutes. Level 4 exists
+# because a CPU-heavy game still reached 90 C at level 3. This
+# polls the hottest of those zones once a second and lowers the CPU policy
+# and GPU devfreq ceilings in steps, with 5 C of hysteresis on the way down.
+#
+#   level  enter at  CPU max (A55/A78/X1, MHz)  GPU max
+#   0      -         1560 / 2288 / 2608        858 MHz (governor decides)
+#   1      70 C      1352 / 1872 / 2080        494 MHz
+#   2      78 C      1066 / 1456 / 1560        403 MHz
+#   3      85 C       832 / 1040 / 1040        312 MHz
+#   4      90 C       533 /  624 /  624        221 MHz
+#
+# Writes are best-effort: in display-only cpufreq mode the CPU caps are
+# ignored by the driver and only the GPU ceiling applies.
+
+ZONES=""
+for z in /sys/class/thermal/thermal_zone*; do
+	case "$(cat "$z/type" 2>/dev/null)" in
+	big|mid|little|g3d) ZONES="$ZONES $z/temp" ;;
+	esac
+done
+CPUF=/sys/devices/system/cpu/cpufreq
+GPU=$(ls -d /sys/class/devfreq/*.gpu 2>/dev/null | head -1)
+
+apply() {
+	set -- $1
+	echo "$1" > $CPUF/policy0/scaling_max_freq 2>/dev/null
+	echo "$2" > $CPUF/policy4/scaling_max_freq 2>/dev/null
+	echo "$3" > $CPUF/policy7/scaling_max_freq 2>/dev/null
+	[ -n "$GPU" ] && echo "$4" > "$GPU/max_freq" 2>/dev/null
+}
+caps() {
+	case $1 in
+	0) echo "1560000 2288000 2608000 858000000" ;;
+	1) echo "1352000 1872000 2080000 494000000" ;;
+	2) echo "1066000 1456000 1560000 403000000" ;;
+	3) echo "832000 1040000 1040000 312000000" ;;
+	*) echo "533000 624000 624000 221000000" ;;
+	esac
+}
+enter() { case $1 in 1) echo 70000 ;; 2) echo 78000 ;; 3) echo 85000 ;; 4) echo 90000 ;; *) echo 999999 ;; esac; }
+
+level=0
+apply "$(caps 0)"
+while sleep 1; do
+	t=0
+	for f in $ZONES; do
+		v=$(cat "$f" 2>/dev/null) || continue
+		[ "$v" -gt "$t" ] && t=$v
+	done
+	new=$level
+	while [ $new -lt 4 ] && [ "$t" -ge "$(enter $((new + 1)))" ]; do new=$((new + 1)); done
+	while [ $new -gt 0 ] && [ "$t" -lt $(( $(enter $new) - 5000 )) ]; do new=$((new - 1)); done
+	if [ $new -ne $level ]; then
+		level=$new
+		apply "$(caps $level)"
+		echo "level $level at $((t / 1000)) C"
+	fi
+done

@@ -1,0 +1,302 @@
+#!/system/bin/sh
+# o1s-linux-helper: privileged half of the o1s Linux helper app.
+#
+# Runs as root, either through su (rooted ROMs) or as the init service
+# o1s_linux_helper on Miku-Picked UI builds. It only ever writes:
+#   - the RECOVERY partition (Linux kernel slot), always with a backup of the
+#     original recovery first and a read-back check after every write
+#   - files inside /data/o1s-linux
+# and refuses to run on any device other than the Galaxy S21 (o1s).
+#
+# Usage: o1s-linux-helper <command> [file]
+#   status                 print KEY=VALUE lines describing the current state
+#   backup                 save the current (non-Linux) recovery once
+#   flash-kernel [img]     write a Linux recovery image (default: incoming/kernel.img)
+#   restore                write the saved original recovery back
+#   install-rootfs [img]   move a Linux root image to rootfs.img (default: incoming/rootfs.img)
+#   grow-rootfs <GiB>      enlarge rootfs.img (sparse) so Linux can grow into it
+#   remove-rootfs          delete rootfs.img
+#   check-boot             exit 0 only if Linux is ready to quick-boot
+#   clean-incoming         delete half-copied images in incoming/
+#   set-account            move incoming/account.conf (PIN=digits) next to
+#                          the rootfs; Linux sets the PIN on first boot and
+#                          deletes the file
+#   --from-prop            init service mode: read "<id> <command> [GiB]" from
+#                          sys.o1s.linux.req, log to the data dir, then set
+#                          sys.o1s.linux.done to "<id> <exit code>"
+# Every command ends with a line "RESULT=OK" or "RESULT=ERROR <reason>".
+
+DIR=/data/o1s-linux
+IN=$DIR/incoming
+BK=$DIR/backup
+STATE=$DIR/kernel.state           # size and sha256 of the flashed Linux image
+ORIG=$BK/recovery-original.img
+ORIGSUM=$BK/recovery-original.sha256
+ROOTFS=$DIR/rootfs.img
+REC_LINK=/dev/block/by-name/recovery
+MARKER=o1s.dualboot=1
+
+ok()   { echo "RESULT=OK"; exit 0; }
+die()  { echo "RESULT=ERROR $*"; exit 1; }
+log()  { echo "INFO $*"; }
+
+device_ok() {
+	d=$(getprop ro.product.device)
+	[ -n "$d" ] || d=$(getprop ro.product.vendor.device)
+	[ "$d" = o1s ]
+}
+
+recovery_dev() {
+	r=$(readlink -f "$REC_LINK" 2>/dev/null)
+	[ -n "$r" ] && [ -b "$r" ] && echo "$r"
+}
+
+metadata_encrypted() {
+	[ "$(getprop ro.crypto.metadata.enabled)" = true ]
+}
+
+is_boot_image() {	# ANDROID! magic
+	[ "$(head -c 8 "$1" 2>/dev/null)" = "ANDROID!" ]
+}
+
+is_ext4() {		# superblock magic 0xEF53 at byte 1080
+	[ "$(dd if="$1" bs=1 skip=1080 count=2 2>/dev/null | od -An -tx1 | tr -d ' \n')" = 53ef ]
+}
+
+# Android's sh (mksh) does 32-bit arithmetic and 32-bit test comparisons,
+# so every size above 2 GiB wraps around. All size math goes through awk
+# (double precision, exact up to 2^53) instead of $(( )) and [ -gt ].
+calc() { awk -v a="$1" -v b="${3:-0}" -v op="$2" 'BEGIN {
+	if (op == "*") r = a * b; else if (op == "/") r = int(a / b);
+	else if (op == "+") r = a + b; else r = a - b
+	printf "%.0f\n", r }'; }
+gt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 > b + 0) }'; }
+
+# Free space on /data in KiB, from statfs (no mount table needed).
+data_free_kb() {
+	stat -f -c '%a %S' /data | awk '{ printf "%.0f\n", $1 * $2 / 1024 }'
+}
+
+# Staged files must be plain files, never symlinks: a link planted as
+# incoming/rootfs.img could otherwise become the Linux root and point at a
+# real partition (efs is ext4 too), which Linux would then mount read-write.
+plain_file() { [ -f "$1" ] && [ ! -L "$1" ]; }
+
+# Bytes a (sparse) file really occupies on /data.
+used_of() { stat -c '%b %B' "$1" | awk '{ printf "%.0f\n", $1 * $2 }'; }
+
+sha_of() { sha256sum "$1" | cut -d' ' -f1; }
+sha_of_head() { head -c "$2" "$1" | sha256sum | cut -d' ' -f1; }
+
+# Prints linux / original / other / unknown for the current recovery content.
+recovery_kind() {
+	REC=$(recovery_dev) || { echo unknown; return; }
+	if [ -f "$STATE" ]; then
+		read -r lsize lsum < "$STATE"
+		[ -n "$lsize" ] && [ "$(sha_of_head "$REC" "$lsize")" = "$lsum" ] && { echo linux; return; }
+	fi
+	if [ -f "$ORIGSUM" ] && [ "$(sha_of "$REC")" = "$(cat "$ORIGSUM")" ]; then
+		echo original; return
+	fi
+	echo other
+}
+
+# write_verify <image> <device>: dd, then compare the written bytes.
+write_verify() {
+	size=$(stat -c %s "$1")
+	want=$(sha_of "$1")
+	dd if="$1" of="$2" bs=4194304 conv=fsync 2>/dev/null || return 1
+	sync
+	[ "$(sha_of_head "$2" "$size")" = "$want" ]
+}
+
+cmd_status() {
+	echo "DEVICE=$(getprop ro.product.device)"
+	echo "ROM=$(getprop ro.miku.rom_name)"
+	echo "ROM_VERSION=$(getprop ro.miku.version)"
+	if metadata_encrypted; then echo "METADATA_ENCRYPTION=on"; else echo "METADATA_ENCRYPTION=off"; fi
+	echo "RECOVERY=$(recovery_kind)"
+	[ -f "$ORIG" ] && echo "BACKUP=yes" || echo "BACKUP=no"
+	if [ -f "$ROOTFS" ]; then
+		echo "ROOTFS=yes"
+		echo "ROOTFS_BYTES=$(stat -c %s "$ROOTFS")"
+		echo "ROOTFS_USED=$(used_of "$ROOTFS")"
+	else
+		echo "ROOTFS=no"
+	fi
+	echo "DATA_FREE_KB=$(data_free_kb)"
+	ok
+}
+
+cmd_backup() {
+	REC=$(recovery_dev) || die "recovery partition not found"
+	[ -f "$ORIG" ] && { log "original recovery already saved"; ok; }
+	[ "$(recovery_kind)" = linux ] && die "recovery holds Linux, not saving it as the original"
+	mkdir -p "$BK" || die "cannot create $BK"
+	dd if="$REC" of="$ORIG.part" bs=4194304 2>/dev/null || { rm -f "$ORIG.part"; die "reading recovery failed"; }
+	sum=$(sha_of "$ORIG.part")
+	[ "$sum" = "$(sha_of "$REC")" ] || { rm -f "$ORIG.part"; die "backup does not match recovery"; }
+	is_boot_image "$ORIG.part" || log "warning: saved recovery has no ANDROID! header"
+	mv "$ORIG.part" "$ORIG" && echo "$sum" > "$ORIGSUM" && sync
+	log "original recovery saved ($(stat -c %s "$ORIG") bytes)"
+	ok
+}
+
+cmd_flash_kernel() {
+	img=${1:-$IN/kernel.img}
+	REC=$(recovery_dev) || die "recovery partition not found"
+	[ -f "$img" ] || die "no kernel image at $img"
+	plain_file "$img" || die "kernel image is not a plain file"
+	is_boot_image "$img" || die "not an Android boot image"
+	grep -qF "$MARKER" "$img" || die "not an o1s native Linux image ($MARKER missing)"
+	size=$(stat -c %s "$img")
+	part=$(calc "$(cat "/sys/class/block/${REC##*/}/size")" '*' 512)
+	gt "$size" "$part" && die "image ($size) larger than recovery ($part)"
+	if [ ! -f "$ORIG" ]; then
+		( cmd_backup ) | sed -e '/^RESULT=OK/d' -e 's/^RESULT=ERROR/INFO backup failed:/'
+		[ -f "$ORIG" ] || die "could not back up the original recovery first"
+	fi
+	sum=$(sha_of "$img")
+	log "writing $size bytes to recovery"
+	if write_verify "$img" "$REC"; then
+		echo "$size $sum" > "$STATE" && sync
+		[ "$img" = "$IN/kernel.img" ] && rm -f "$img"
+		log "Linux kernel written and verified"
+		ok
+	fi
+	log "verify failed, putting the original recovery back"
+	write_verify "$ORIG" "$REC" || die "verify failed AND restore failed: flash recovery-original.img with Brokkr"
+	die "write verify failed, original recovery restored"
+}
+
+cmd_restore() {
+	REC=$(recovery_dev) || die "recovery partition not found"
+	[ -f "$ORIG" ] && [ -f "$ORIGSUM" ] || die "no saved original recovery"
+	[ "$(sha_of "$ORIG")" = "$(cat "$ORIGSUM")" ] || die "saved original recovery is damaged"
+	write_verify "$ORIG" "$REC" || die "restore verify failed: flash recovery-original.img with Brokkr"
+	rm -f "$STATE"; sync
+	log "original recovery restored"
+	ok
+}
+
+cmd_install_rootfs() {
+	img=${1:-$IN/rootfs.img}
+	metadata_encrypted && die "this ROM build encrypts the whole storage; Linux cannot read it"
+	[ -f "$img" ] || die "no root image at $img"
+	plain_file "$img" || die "root image is not a plain file"
+	is_ext4 "$img" || die "not an ext4 image"
+	mkdir -p "$DIR" || die "cannot create $DIR"
+	case $img in
+	"$IN"/*) mv "$img" "$ROOTFS.part" || die "move failed" ;;
+	*)	need=$(calc "$(calc "$(stat -c %s "$img")" / 1024)" + 1048576)
+		free=$(data_free_kb)
+		gt "$free" "$need" || die "not enough free space (need $need KB, have $free KB)"
+		cp "$img" "$ROOTFS.part" || { rm -f "$ROOTFS.part"; die "copy failed"; } ;;
+	esac
+	plain_file "$ROOTFS.part" || { rm -f "$ROOTFS.part"; die "installed image is not a plain file"; }
+	is_ext4 "$ROOTFS.part" || { rm -f "$ROOTFS.part"; die "copied image is not ext4"; }
+	# The app wrote the staged file as its own uid; Linux's root image must
+	# belong to root alone (an app uid can be reused after an uninstall).
+	chown 0:0 "$ROOTFS.part" && chmod 0600 "$ROOTFS.part" || { rm -f "$ROOTFS.part"; die "cannot take ownership of the image"; }
+	mv "$ROOTFS.part" "$ROOTFS" && sync
+	log "rootfs installed ($(stat -c %s "$ROOTFS") bytes)"
+	ok
+}
+
+cmd_grow_rootfs() {
+	gib=$1
+	[ -f "$ROOTFS" ] || die "no rootfs.img"
+	plain_file "$ROOTFS" || die "rootfs.img is not a plain file"
+	case $gib in ''|*[!0-9]*) die "size must be whole GiB" ;; esac
+	[ "$gib" -ge 8 ] && [ "$gib" -le 512 ] || die "size must be 8-512 GiB"
+	want=$(calc "$gib" '*' 1073741824)
+	have=$(stat -c %s "$ROOTFS")
+	gt "$want" "$have" || { log "already $have bytes"; ok; }
+	# rootfs.img is sparse: once Linux fills it, it occupies the full new
+	# size, so count from what it occupies today, not its apparent size.
+	free=$(data_free_kb)
+	need=$(calc "$(calc "$(calc "$want" - "$(used_of "$ROOTFS")")" / 1024)" + 1048576)
+	gt "$free" "$need" || die "not enough free space to grow to $gib GiB"
+	truncate -s "$want" "$ROOTFS" || die "truncate failed"
+	# never shrink: check the result really is the requested, larger size
+	[ "$(stat -c %s "$ROOTFS")" = "$want" ] || die "rootfs.img has an unexpected size after growing"
+	touch "$DIR/grow-on-boot"; sync
+	log "rootfs.img is now $gib GiB; Linux grows its filesystem on the next boot"
+	ok
+}
+
+cmd_remove_rootfs() {
+	[ -f "$ROOTFS" ] || { log "no rootfs.img"; ok; }
+	rm -f "$ROOTFS" "$DIR/grow-on-boot" "$DIR/account.conf" && sync
+	log "rootfs.img removed"
+	ok
+}
+
+cmd_check_boot() {
+	[ "$(recovery_kind)" = linux ] || die "the Linux kernel is not in recovery"
+	[ -f "$ROOTFS" ] || die "Linux is not installed (no rootfs.img)"
+	plain_file "$ROOTFS" || die "rootfs.img is not a plain file"
+	metadata_encrypted && die "this ROM build encrypts the whole storage"
+	ok
+}
+
+cmd_set_account() {
+	f=$IN/account.conf
+	[ -f "$f" ] || die "no account settings staged"
+	plain_file "$f" || { rm -f "$f"; die "account settings are not a plain file"; }
+	[ -f "$ROOTFS" ] || { rm -f "$f"; die "install Linux first"; }
+	pin=$(sed -n 's/^PIN=\([0-9]\{4,12\}\)$/\1/p' "$f" | head -n 1)
+	lines=$(wc -l < "$f")
+	rm -f "$f"
+	[ -n "$pin" ] && [ "$lines" -le 1 ] || die "PIN must be 4-12 digits"
+	( umask 077; printf 'PIN=%s\n' "$pin" > "$DIR/account.conf.part" ) || die "cannot write account settings"
+	mv -f "$DIR/account.conf.part" "$DIR/account.conf"; sync
+	pin=
+	log "PIN saved; Linux applies it on its first boot"
+	ok
+}
+
+cmd_clean_incoming() {
+	rm -f "$IN/kernel.img" "$IN/rootfs.img" "$IN/account.conf"; sync
+	log "incoming cleaned"
+	ok
+}
+
+run() {
+	device_ok || die "this helper only runs on the Galaxy S21 (o1s)"
+	[ "$(id -u)" = 0 ] || die "needs root"
+	case $1 in
+	status)		cmd_status ;;
+	backup)		cmd_backup ;;
+	flash-kernel)	cmd_flash_kernel "$2" ;;
+	restore)	cmd_restore ;;
+	install-rootfs)	cmd_install_rootfs "$2" ;;
+	grow-rootfs)	cmd_grow_rootfs "$2" ;;
+	remove-rootfs)	cmd_remove_rootfs ;;
+	check-boot)	cmd_check_boot ;;
+	clean-incoming)	cmd_clean_incoming ;;
+	set-account)	cmd_set_account ;;
+	*)		die "unknown command: $1" ;;
+	esac
+}
+
+if [ "$1" = --from-prop ]; then
+	# Service mode: only fixed paths, never a caller-supplied file name.
+	set -f
+	set -- $(getprop sys.o1s.linux.req)
+	id=$1; c=$2; a=$3
+	case $id in ''|*[!0-9]*) exit 1 ;; esac
+	case $c in
+	status|backup|flash-kernel|restore|install-rootfs|remove-rootfs|check-boot|clean-incoming|set-account) a= ;;
+	grow-rootfs) ;;
+	*) c=invalid ;;
+	esac
+	mkdir -p "$DIR"
+	( run "$c" "$a" ) > "$DIR/result.$id.part" 2>&1
+	rc=$?
+	mv "$DIR/result.$id.part" "$DIR/result.txt"
+	chmod 0644 "$DIR/result.txt"
+	setprop sys.o1s.linux.done "$id $rc"
+	exit $rc
+fi
+run "$@"

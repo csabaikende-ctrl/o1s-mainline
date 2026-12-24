@@ -1,0 +1,73 @@
+From 22afc7d9896bd7ce8190ab9c37dede8d09fc0bda Mon Sep 17 00:00:00 2001
+From: o1s port <o1s-port@localhost>
+Date: Sun, 20 Dec 2026 23:48:34 +0100
+Subject: [PATCH 3/9] firmware: t2s_acpm_rtc: critical 105C shutdown trip on
+ CPU/GPU zones
+
+---
+ drivers/firmware/t2s_acpm_rtc.c | 36 ++++++++++++++++++++++++++++-----
+ 1 file changed, 31 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/firmware/t2s_acpm_rtc.c b/drivers/firmware/t2s_acpm_rtc.c
+index 78d76c64c1..8c3afaed32 100644
+--- a/drivers/firmware/t2s_acpm_rtc.c
++++ b/drivers/firmware/t2s_acpm_rtc.c
+@@ -230,6 +230,12 @@ static int t2s_tz_get_temp(struct thermal_zone_device *tz, int *temp)
+ 	mutex_unlock(&t2s_dvfs_lock);
+ 	if (ret)
+ 		return ret;
++	/*
++	 * The critical trip below powers the phone off; never let an implausible
++	 * sample (ACPM glitch, unpowered sensor) trigger it.
++	 */
++	if (t < -40 || t > 150)
++		return -ENODATA;
+ 	*temp = t * 1000;
+ 	return 0;
+ }
+@@ -243,17 +249,37 @@ static void t2s_tz_register(void)
+ 	static const char *const names[8] = {
+ 		"big", "mid", "little", "g3d", "isp", "npu", "cp", "tz7"
+ 	};
++	/*
++	 * Critical trip on the CPU clusters and the GPU: an orderly shutdown at
++	 * 105 C. No cooling devices are bound (DVFS transitions are unsafe on
++	 * this SoC), and ACPM has no trip interrupt, so poll once per second.
++	 * The other sensors stay tripless.
++	 */
++	static const struct thermal_trip crit_trip[] = {
++		{ .temperature = 105000, .hysteresis = 0,
++		  .type = THERMAL_TRIP_CRITICAL },
++	};
+ 	int i;
+ 
+ 	for (i = 0; i < 7; i++) {
+ 		struct thermal_zone_device *tz;
+-
+-		tz = thermal_tripless_zone_device_register(names[i],
+-						  (void *)(uintptr_t)i,
+-						  &t2s_tz_ops, NULL);
+-		if (IS_ERR(tz))
++		bool crit = i <= 3;	/* big, mid, little, g3d */
++
++		if (crit)
++			tz = thermal_zone_device_register_with_trips(names[i],
++					crit_trip, ARRAY_SIZE(crit_trip),
++					(void *)(uintptr_t)i, &t2s_tz_ops,
++					NULL, 0, 1000);
++		else
++			tz = thermal_tripless_zone_device_register(names[i],
++					(void *)(uintptr_t)i, &t2s_tz_ops, NULL);
++		if (IS_ERR(tz)) {
+ 			pr_err("t2s-tmu: zone %s register failed %ld\n",
+ 			       names[i], PTR_ERR(tz));
++			continue;
++		}
++		if (crit && thermal_zone_device_enable(tz))
++			pr_err("t2s-tmu: zone %s enable failed\n", names[i]);
+ 	}
+ }
+ 
+-- 
+2.56.1
+

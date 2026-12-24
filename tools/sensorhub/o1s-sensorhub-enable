@@ -1,0 +1,25 @@
+#!/bin/sh
+# Runs after lhd has started (ExecStartPost of o1s-sensorhub.service).
+# The hub ignores commands until lhd has loaded its firmware, and the driver
+# then drops the enable request, so retry until the sensors report as
+# enabled, then send the stock o1s mounting positions.
+# Enable mask: bit 0 accelerometer (auto-rotate), bit 7 proximity (screen off
+# at the ear in calls), bit 9 light (auto-brightness).
+MASK=641
+set -u
+S=/sys/class/sensors/ssp_sensor
+for i in $(seq 1 60); do
+	echo $MASK > $S/enable 2>/dev/null
+	[ "$(cat $S/enable 2>/dev/null)" = $MASK ] && break
+	sleep 1
+done
+if [ "$(cat $S/enable 2>/dev/null)" != $MASK ]; then
+	echo "o1s-sensorhub: hub did not accept the sensor enable" >&2
+	exit 0
+fi
+printf 'SSP:ACC_POSITION=5' > $S/ssp_control
+printf 'SSP:MAG_POSITION=4' > $S/ssp_control
+for d in /sys/bus/iio/devices/iio:device*; do
+	[ "$(cat $d/name 2>/dev/null)" = accelerometer_sensor ] && echo 100000000 > $d/poll_delay
+done
+echo "o1s-sensorhub: accelerometer, proximity and light enabled (positions acc 5, mag 4)"

@@ -1,0 +1,24 @@
+From 1cb2f8dd41cfc7ef0cc1b260ef63e404568d47a3 Mon Sep 17 00:00:00 2001
+From: o1s port <o1s-port@localhost>
+Date: Sun, 20 Dec 2026 23:32:22 +0100
+Subject: [PATCH 2/9] Bluetooth: hci_bcm: drop o1s per-packet debug dump
+
+---
+ drivers/bluetooth/hci_bcm.c | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/drivers/bluetooth/hci_bcm.c b/drivers/bluetooth/hci_bcm.c
+index e3b59cd629..eefcd49849 100644
+--- a/drivers/bluetooth/hci_bcm.c
++++ b/drivers/bluetooth/hci_bcm.c
+@@ -694,7 +694,6 @@ static const struct h4_recv_pkt bcm_recv_pkts[] = {
+ static int bcm_recv(struct hci_uart *hu, const void *data, int count)
+ {
+ 	struct bcm_data *bcm = hu->priv;
+-	print_hex_dump(KERN_INFO, "btrx: ", DUMP_PREFIX_NONE, 16, 1, data, count, false);
+ 
+ 	if (!test_bit(HCI_UART_REGISTERED, &hu->flags))
+ 		return -EUNATCH;
+-- 
+2.56.1
+

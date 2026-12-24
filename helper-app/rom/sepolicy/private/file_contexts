@@ -1,0 +1,2 @@
+/system_ext/bin/o1s-linux-helper    u:object_r:o1s_linux_helper_exec:s0
+/data/o1s-linux(/.*)?               u:object_r:o1s_linux_data_file:s0

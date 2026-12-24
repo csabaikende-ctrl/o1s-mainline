@@ -1,0 +1,33 @@
+From 8f7f674e6a7a3fa92580244f44e0744254f8e9a5 Mon Sep 17 00:00:00 2001
+From: o1s port <o1s-port@localhost>
+Date: Sun, 20 Dec 2026 23:49:37 +0100
+Subject: [PATCH 4/9] arm64: dts: exynos2100-o1s: abox_rmem at the stock
+ high-bank address
+
+---
+ arch/arm64/boot/dts/exynos/exynos2100-o1s.dts | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos2100-o1s.dts b/arch/arm64/boot/dts/exynos/exynos2100-o1s.dts
+index 85963fb4a3..0ed688867c 100644
+--- a/arch/arm64/boot/dts/exynos/exynos2100-o1s.dts
++++ b/arch/arm64/boot/dts/exynos/exynos2100-o1s.dts
+@@ -333,9 +333,13 @@ rsv@890000000 {
+ 			no-map;
+ 		};
+ 
+-		/* Vendor Calliope DRAM firmware region: 40 MiB (ABOX firmware, referenced by &abox via memory-region). */
++		/* Vendor Calliope DRAM firmware region: 40 MiB (ABOX firmware, referenced by &abox via memory-region).
++		 * Address from the stock o1s SoC DTB (Lineage kernel exynos2100.dts:
++		 * abox-rmem reg = <0x08 0x8d800000 0x2800000>), directly after the
++		 * modem's cp_rmem. The beta low-bank value <0x0 0x8d800000> came from
++		 * the S21+ port and does not match o1s stock. */
+ 		abox_rmem: abox-rmem@88d800000 {
+-			reg = <0x0 0x8d800000 0x0 0x02800000>;
++			reg = <0x8 0x8d800000 0x0 0x02800000>;
+ 			no-map;
+ 		};
+ 
+-- 
+2.56.1
+

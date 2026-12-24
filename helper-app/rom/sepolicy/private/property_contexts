@@ -1,0 +1,3 @@
+sys.o1s.linux.req       u:object_r:o1s_linux_prop:s0 exact string
+sys.o1s.linux.done      u:object_r:o1s_linux_prop:s0 exact string
+ro.o1s.linux_helper     u:object_r:o1s_linux_ro_prop:s0 exact int

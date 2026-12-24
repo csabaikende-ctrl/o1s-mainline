@@ -333,9 +333,48 @@ reserved-memory {
 			no-map;
 		};
 
-		/* Vendor Calliope DRAM firmware region: 40 MiB (ABOX firmware, referenced by &abox via memory-region). */
+		/* Vendor Calliope DRAM firmware region: 40 MiB (ABOX firmware, referenced by &abox via memory-region).
+		 * Address from the stock o1s SoC DTB (Lineage kernel exynos2100.dts:
+		 * abox-rmem reg = <0x08 0x8d800000 0x2800000>), directly after the
+		 * modem's cp_rmem. The beta low-bank value <0x0 0x8d800000> came from
+		 * the S21+ port and does not match o1s stock. */
 		abox_rmem: abox-rmem@88d800000 {
-			reg = <0x0 0x8d800000 0x0 0x02800000>;
+			reg = <0x8 0x8d800000 0x0 0x02800000>;
+			no-map;
+		};
+
+		/*
+		 * Regions the stock firmware keeps using while Linux runs, taken
+		 * from the live o1s /proc/device-tree/reserved-memory (Lineage,
+		 * 2026-12). Without these they were ordinary RAM here:
+		 *   seclog_mem / log_teegris: secure-world (EL3 / TEEGRIS) log
+		 *   buffers, written asynchronously by the TEE.
+		 *   sec_debug_next: no-map in stock, written by LK/EL3 on resets.
+		 *   secure_camera_heap: TZ may protect it; CPU access then faults.
+		 *   camera_rmem, stock ramoops: small, kept out for the same reason.
+		 */
+		seclog_mem@c3000000 {
+			reg = <0x0 0xc3000000 0x0 0x80000>;
+			no-map;
+		};
+		log_teegris@f4b00000 {
+			reg = <0x0 0xf4b00000 0x0 0x10000>;
+			no-map;
+		};
+		sec_debug_next@91200000 {
+			reg = <0x0 0x91200000 0x0 0x1000000>;
+			no-map;
+		};
+		secure_camera_heap@96000000 {
+			reg = <0x0 0x96000000 0x0 0x38b0000>;
+			no-map;
+		};
+		camera_rmem@ed210000 {
+			reg = <0x0 0xed210000 0x0 0x100000>;
+			no-map;
+		};
+		stock_ramoops@8f000000 {
+			reg = <0x0 0x8f000000 0x0 0x40000>;
 			no-map;
 		};
 
@@ -595,11 +634,16 @@ reserved-memory {
 		clock-output-names = "hsi2c_ipclk";
 	};
 
-	/* Bootloader-left Exynos2100 peripheral clock; there is not yet a CMU driver. */
+	/* Bootloader-left Exynos2100 peripheral clock; there is not yet a CMU driver.
+	 * USI17 (SPI7) runs from the 26 MHz oscillator as left by the bootloader
+	 * (measured by the t2s project). The old 400 MHz stand-in made
+	 * spi-s3c64xx believe the bus ran at 100 MHz (clk_div 4), so its PIO
+	 * timeouts were ~15x too short for the real 6.5 MHz bus. Stock Android
+	 * runs this bus at 12 MHz via the CMU, which we cannot reprogram yet. */
 	clk_spi7: clock-spi7 {
 		compatible = "fixed-clock";
 		#clock-cells = <0>;
-		clock-frequency = <400000000>;
+		clock-frequency = <26000000>;
 		clock-output-names = "spi7";
 	};
 
@@ -716,8 +760,24 @@ reserved-memory {
 	};
 
 	pmu_system_controller: system-controller@15860000 {
-		compatible = "samsung,exynos2100-pmu", "syscon";
+		compatible = "samsung,exynos2100-pmu", "syscon", "simple-mfd";
 		reg = <0x0 0x15860000 0x0 0x10000>;
+
+		/* Reboot target for S-BOOT, in PMU INFORM3 ("panic-inform" = 0x80c in the
+		 * stock sec-reboot node). Values are SEC_RESET_REASON_* from the stock
+		 * drivers/samsung/sec_reboot.c, which writes 0x12345600 on every plain
+		 * reboot (boot Android) and 0x12345604 for "recovery".
+		 * Linux lives in the recovery slot, so a plain reboot keeps the phone in
+		 * Linux (normal = recovery, as before this node existed); "reboot android"
+		 * returns to Android and "reboot download" enters download mode. */
+		reboot-mode {
+			compatible = "syscon-reboot-mode";
+			offset = <0x80c>;
+			mode-normal = <0x12345604>;
+			mode-recovery = <0x12345604>;
+			mode-android = <0x12345600>;
+			mode-download = <0x12345601>;
+		};
 	};
 
 	/* [LIVE] vendor "exynos-pmu" node: compatible/reg-names/reg from live.dts, syscon resolved in this tree */
@@ -1263,6 +1323,16 @@ tsp_attn_irq: tsp-attn-irq {
 			samsung,pin-drv = <0x00>;
 			samsung,pin-pud = <0x00>;
 			samsung,pin-con-pdn = <0x03>;
+		};
+
+		/* Vibrator PWM output TOUT0 (stock sec_pwm_pinctrl@0: gpg0-0, func 2, pull-down) */
+		vib_pwm_pins: vib-pwm-pins {
+			samsung,pins = "gpg0-0";
+			samsung,pin-function = <0x02>;
+			samsung,pin-pud = <0x01>;
+			samsung,pin-drv = <0x00>;
+			samsung,pin-con-pdn = <0x03>;
+			samsung,pin-pud-pdn = <0x00>;
 		};
 
 		gpp0: gpp0-gpio-bank {
@@ -1939,6 +2009,18 @@ tsp_attn_irq: tsp-attn-irq {
 		#interrupt-cells = <1>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&pmic_irq_pins>;
+
+		/*
+		 * LRA motor at 159.5 Hz (stock haptic,frequency[0] = 1595): the chip
+		 * divides the PWM by 128, so the PWM runs at 20.4 kHz (48981 ns).
+		 * Duty capped at the stock normal_ratio of 74%.
+		 */
+		haptic {
+			compatible = "maxim,max77705-haptic";
+			haptic-supply = <&vib_boost>;
+			pwms = <&vib_pwm 0 48981 0>;
+			maxim,max-duty-percent = <74>;
+		};
 	};
 
 	max77705_charger: charger@69 {
@@ -2054,6 +2136,41 @@ tsp_attn_irq: tsp-attn-irq {
 		regulator-max-microvolt = <1800000>;
 		regulator-always-on;
 	};
+	/*
+	 * Vibrator: PWM timer channel 0 drives the MAX77705 haptic input. Stock
+	 * clocks the timers from OSCCLK (pwm_sclk) and leaves the PERIC0 QCH gate
+	 * (GATE_PERIC0_TOP1_QCH_PWM) under hardware auto clock gating.
+	 */
+	vib_pwm: pwm@106f0000 {
+		compatible = "samsung,s3c6400-pwm";
+		reg = <0x0 0x106f0000 0x0 0x1000>;
+		samsung,pwm-outputs = <0>;
+		#pwm-cells = <3>;
+		clocks = <&clk_osc>;
+		clock-names = "timers";
+		pinctrl-names = "default";
+		pinctrl-0 = <&vib_pwm_pins>;
+	};
+
+	/*
+	 * TEEGRIS secure-world notification interrupts (stock teegris node:
+	 * SPI 0x364 = IWI event, 0x365 = IWI panic). Only the out-of-tree
+	 * tzdev module (drivers/misc/tzdev) uses it; nothing in the kernel binds it.
+	 */
+	teegris {
+		compatible = "samsung,teegris";
+		interrupts = <GIC_SPI 868 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 869 IRQ_TYPE_LEVEL_HIGH>;
+	};
+
+	/* Motor boost enable (stock motor-boost-en: gpm18-0, driven high) */
+	vib_boost: regulator-vib-boost {
+		compatible = "regulator-fixed";
+		regulator-name = "vib-boost";
+		gpio = <&gpm18 0 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
 	amp_vp: regulator-amp-vp {
 		compatible = "regulator-fixed";
 		regulator-name = "amp-vp";
@@ -2173,14 +2290,14 @@ tsp_attn_irq: tsp-attn-irq {
 			bcm4773: sensorhub@0 {
 				compatible = "ssp,BCM4773";
 				reg = <0>;
-				spi-max-frequency = <25000000>;
+				spi-max-frequency = <6500000>;
 				spi-cpol;
 				spi-cpha;
 				pinctrl-names = "default";
 				pinctrl-0 = <&ssp_batch_wake &ssp_host_req &ssp_hub_irq
 					      &ssp_mcu_resp &ssp_mcu_req &ssp_gps_pwr>;
-				ssp-acc-position = <2>;
-				ssp-mag-position = <6>;
+				ssp-acc-position = <5>;	/* stock o1s r02..r21 */
+				ssp-mag-position = <4>;	/* stock o1s r02..r21 */
 				ssp-mag-type = <1>;
 				ssp-ap-rev = <1>;
 				ssp-sns-combination = <0>;

@@ -1,0 +1,20 @@
+#!/bin/sh
+# o1s-reboot android|linux|download
+# Reboots the phone into Android, back into Linux (the recovery slot), or
+# Samsung download mode (for Brokkr). Needs the kernel's reboot-mode support
+# (DTB node /system-controller@15860000/reboot-mode); without it every reboot
+# lands in Linux again, so refuse instead of pretending.
+set -eu
+case "${1:-}" in
+  android|download) target=$1 ;;
+  linux) target=recovery ;;
+  *) echo "usage: o1s-reboot android|linux|download" >&2; exit 2 ;;
+esac
+if [ ! -d /sys/firmware/devicetree/base/system-controller@15860000/reboot-mode ]; then
+  msg="This kernel cannot choose where to reboot. Flash the newer Linux kernel, or power off and turn the phone on normally to start Android."
+  command -v notify-send >/dev/null && notify-send -a "Reboot" "Reboot not possible" "$msg"
+  echo "$msg" >&2
+  exit 1
+fi
+sync
+exec systemctl reboot "$target"

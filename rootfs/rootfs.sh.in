@@ -1,8 +1,15 @@
 # Runs under busybox sh from init (pid 1 forks it).
 # Boot order on o1s (SM-G991B, userdata = /dev/sda34):
+#   0. o1s.root=nbd (recovery-slot image): root is a network block device on
+#      the PC (10.21.0.1:10809, export "o1s") over the USB Ethernet gadget;
+#      userdata is never touched in this mode
 #   1. Native Linux root directly on /dev/sda34 (ext4) if it contains /sbin/init
 #   2. Loop image /android/linux/rootfs.img on f2fs /dev/sda34 (dual-boot mode)
 #   3. Fallback: receive an Arch Linux ARM tarball on TCP 2324 into tmpfs over USB
+#   D. o1s.root=data (native dual boot, set up by the Android helper app):
+#      root is /data/o1s-linux/rootfs.img on Android's userdata, found by its
+#      partition name. Only works on builds without metadata encryption; on an
+#      encrypted userdata the f2fs mount simply fails. Steps 0-2 are skipped.
 # Log: /rootfs.log (monitor: c /rootfs.log)
 exec >>/rootfs.log 2>&1
 B=/bin/busybox
@@ -14,6 +21,69 @@ mkdir -p /dev /android /newroot /tmp
 [ -e /dev/loop-control ] || mount -t devtmpfs devtmpfs /dev 2>/dev/null
 
 ROOTBOOT=0
+TETHERED=0
+DATAROOT=0
+grep -qw 'o1s.root=nbd' /proc/cmdline && TETHERED=1
+grep -qw 'o1s.root=data' /proc/cmdline && DATAROOT=1
+
+# Block device of a partition by its GPT name (PARTNAME in sysfs uevent).
+part_by_name() {
+  for u in /sys/class/block/*/uevent; do
+    grep -qx "PARTNAME=$1" "$u" 2>/dev/null || continue
+    d=$(sed -n 's/^DEVNAME=//p' "$u"); [ -b "/dev/$d" ] && { echo "/dev/$d"; return 0; }
+  done
+  return 1
+}
+
+# D. Native dual boot: loop image on Android's userdata (never mounted as ext4).
+if [ $DATAROOT = 1 ]; then
+  UD=; i=0
+  while [ -z "$UD" ] && [ $i -lt 30 ]; do UD=$(part_by_name userdata); [ -n "$UD" ] || sleep 1; i=$((i+1)); done
+  if [ -z "$UD" ]; then
+    echo "[o1s] data root: no userdata partition found"
+  elif ! mount -t f2fs -o rw,noatime "$UD" /android; then
+    echo "[o1s] data root: cannot mount $UD as f2fs (metadata-encrypted build?)"
+  elif [ ! -f /android/o1s-linux/rootfs.img ]; then
+    echo "[o1s] data root: /data/o1s-linux/rootfs.img missing (install it with the helper app)"
+    umount /android
+  elif [ -L /android/o1s-linux/rootfs.img ]; then
+    # Only a plain file: a symlink could point at a real partition.
+    echo "[o1s] data root: rootfs.img is a symlink, refusing it"
+    umount /android
+  elif mount -t ext4 -o loop,rw,noatime /android/o1s-linux/rootfs.img /newroot && [ -e /newroot/sbin/init ]; then
+    mkdir -p /newroot/mnt/android-data
+    if mount --move /android /newroot/mnt/android-data; then
+      echo "[o1s] root on $UD:/o1s-linux/rootfs.img (native)"
+      ROOTBOOT=1
+    else
+      umount /newroot; umount /android
+    fi
+  else
+    echo "[o1s] data root: rootfs.img has no usable root"
+    umount /newroot 2>/dev/null; umount /android
+  fi
+fi
+
+# 0. Tethered root from the PC over USB. Steps 1-2 are skipped entirely, so
+#    Android's (encrypted) userdata is never mounted or probed.
+if [ $TETHERED = 1 ]; then
+  echo "[o1s] tethered root: waiting for usb0 and the PC's NBD server 10.21.0.1:10809"
+  while ! ip link show usb0 >/dev/null 2>&1; do sleep 1; done
+  i=0
+  until nbd-client -N o1s 10.21.0.1 10809 /dev/nbd0; do
+    i=$((i+1)); [ $((i % 15)) = 1 ] && echo "[o1s] no NBD server yet (run tools/tether-root.sh on the PC)"
+    sleep 2
+  done
+  if mount -t ext4 -o rw,noatime /dev/nbd0 /newroot && [ -e /newroot/sbin/init ]; then
+    echo "[o1s] root on /dev/nbd0 (tethered)"
+    ROOTBOOT=1
+  else
+    echo "[o1s] /dev/nbd0 has no usable root; falling back to the USB tarball push"
+    umount /newroot 2>/dev/null
+  fi
+fi
+
+if [ $TETHERED = 0 ] && [ $DATAROOT = 0 ]; then
 i=0; while [ ! -b /dev/sda34 ] && [ $i -lt 30 ]; do sleep 1; i=$((i+1)); done
 
 # 1. Native dedicated Linux root on /dev/sda34 (ext4)
@@ -39,14 +109,18 @@ if [ $ROOTBOOT = 0 ] && [ -b /dev/sda34 ] && mount -t f2fs -o rw,noatime /dev/sd
   fi
   [ $ROOTBOOT = 1 ] || umount /android
 fi
+fi   # TETHERED = 0 && DATAROOT = 0
 
 if [ $ROOTBOOT = 1 ]; then
   echo "[o1s] root mounted, creating /go"
-  # Headless by default (issue #8): dark internal panel from the initramfs on;
-  # the o1s-headless-display service keeps it off and starts GNOME only when
-  # an external DP monitor is attached.
-  for b in /sys/class/backlight/*/brightness; do [ -w "$b" ] && echo 0 > "$b" 2>/dev/null; done
-  [ -w /sys/class/vtconsole/vtcon1/bind ] && echo 0 > /sys/class/vtconsole/vtcon1/bind 2>/dev/null
+  # Headless installs (issue #8) keep the internal panel dark from the
+  # initramfs on; the o1s-headless-display service starts GNOME only when an
+  # external DP monitor is attached. Phosh installs (tools/build-rootfs.sh)
+  # keep the panel on.
+  if [ -e /newroot/etc/o1s-headless ] || [ -e /newroot/etc/o1s-headless-display.conf ]; then
+    for b in /sys/class/backlight/*/brightness; do [ -w "$b" ] && echo 0 > "$b" 2>/dev/null; done
+    [ -w /sys/class/vtconsole/vtcon1/bind ] && echo 0 > /sys/class/vtconsole/vtcon1/bind 2>/dev/null
+  fi
   touch /go
   exit 0
 fi
@@ -71,6 +145,9 @@ Name=usb0
 Address=10.21.0.2/24
 Gateway=10.21.0.1
 DNS=1.1.1.1
+# The root filesystem can be an NBD device behind usb0 (tethered boot):
+# never drop the address while networkd (re)starts or stops.
+KeepConfiguration=yes
 NET
 : > $R/etc/fstab
 mkdir -p $R/etc/systemd/system/getty.target.wants $R/etc/systemd/system/multi-user.target.wants
@@ -150,6 +227,32 @@ ExecStart=/bin/sh -c 'insmod /usr/local/lib/t2s_acpm_cpufreq.ko live_dvfs=0 2>/d
 WantedBy=multi-user.target
 CF
 ln -sf ../t2s-cpufreq.service $R/etc/systemd/system/multi-user.target.wants/t2s-cpufreq.service
+# Speaker bring-up lives in a script: systemd would expand $VAR inside
+# ExecStart= itself (unset -> empty), breaking an inline shell one-liner.
+cat > $R/usr/local/bin/t2s-audio-start <<'AS'
+#!/bin/sh
+# AP-direct ABOX speakers (RDMA8 -> SIFS1 -> UAIF2, both CS35L41 amps).
+U=$(sed -n "s/^O1S_USER=//p" /etc/o1s-headless-display.conf 2>/dev/null | head -n1)
+[ -n "$U" ] || U=$(awk -F: '$3>=1000 && $3<60000 && $6 ~ /^\/home\// {print $1; exit}' /etc/passwd)
+U=${U:-alarm}; DU=$(id -u "$U" 2>/dev/null || echo 1000)
+insmod /usr/local/lib/exynos2100_abox_rproc.ko 2>/dev/null || true
+insmod /usr/local/lib/snd-soc-exynos2100-abox2.ko direct_rdma=1 2>/dev/null || true
+insmod /usr/local/lib/exynos2100-vts-slif.ko 2>/dev/null || true
+insmod /usr/local/lib/t2s-audio-machine.ko 2>/dev/null || true
+for i in $(seq 1 30); do grep -q S21 /proc/asound/cards 2>/dev/null && break; sleep 1; done
+# OneUI speaker levels (amp protection firmware is not loaded: keep these).
+amixer -D hw:0 cset name="AMP_BOT Digital PCM Volume" 790 >/dev/null 2>&1 || true
+amixer -D hw:0 cset name="AMP_BOT Analog PCM Volume" 14 >/dev/null 2>&1 || true
+for i in $(seq 1 30); do
+  if runuser -u "$U" -- env XDG_RUNTIME_DIR=/run/user/$DU wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.5 2>/dev/null; then
+    runuser -u "$U" -- env XDG_RUNTIME_DIR=/run/user/$DU wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 2>/dev/null
+    break
+  fi
+  sleep 2
+done
+exit 0
+AS
+chmod 755 $R/usr/local/bin/t2s-audio-start
 cat > $R/etc/systemd/system/t2s-audio.service <<'AU'
 [Unit]
 Description=T2S ABOX speaker audio (AP-direct RDMA8, OneUI levels)
@@ -158,7 +261,7 @@ After=local-fs.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/sh -c 'U=$(sed -n "s/^O1S_USER=//p" /etc/o1s-headless-display.conf 2>/dev/null | head -n1); U=${U:-alarm}; DU=$(id -u "$U" 2>/dev/null || echo 1000); insmod /usr/local/lib/exynos2100_abox_rproc.ko 2>/dev/null || true; insmod /usr/local/lib/snd-soc-exynos2100-abox2.ko direct_rdma=1 2>/dev/null || true; insmod /usr/local/lib/exynos2100-vts-slif.ko 2>/dev/null || true; insmod /usr/local/lib/t2s-audio-machine.ko 2>/dev/null || true; for i in $(seq 1 30); do grep -q S21 /proc/asound/cards 2>/dev/null && break; sleep 1; done; amixer -D hw:0 cset name="AMP_BOT Digital PCM Volume" 790 2>/dev/null || true; amixer -D hw:0 cset name="AMP_BOT Analog PCM Volume" 14 2>/dev/null || true; for i in $(seq 1 30); do if runuser -u "$U" -- env XDG_RUNTIME_DIR=/run/user/$DU wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.5 2>/dev/null; then runuser -u "$U" -- env XDG_RUNTIME_DIR=/run/user/$DU wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 2>/dev/null; break; fi; sleep 2; done; true'
+ExecStart=/usr/local/bin/t2s-audio-start
 
 [Install]
 WantedBy=multi-user.target

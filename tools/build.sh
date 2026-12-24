@@ -11,10 +11,14 @@ STOCK=${STOCK:-$ROOT/reference/o1s-dump/boot-lineage.img}
 OUT=${OUT:-artifacts/boot-o1s-mainline.img}
 DTB=${DTB:-artifacts/exynos2100-o1s.dtb}
 KERNEL_COMMIT="e767a4ea70a3992c37ed604157d32f0dfbf9b1e3"
+# Userspace cross compiler for the initramfs /init (any aarch64-linux-gnu gcc).
+CROSS_USER=${CROSS_USER:-aarch64-linux-gnu-}
+# Kernel toolchain: KERNEL_LLVM=1 builds with clang/lld (no aarch64 gcc needed).
+KERNEL_LLVM=${KERNEL_LLVM:-0}
 
 [ -f "$STOCK" ] || { echo "ERROR: base boot image not found at $STOCK (set STOCK=...)"; exit 1; }
 [ "$(grep -c 's21 probe stub' "$STOCK" || true)" = 0 ] || { echo "ERROR: $STOCK already contains the stub"; exit 1; }
-command -v aarch64-linux-gnu-gcc >/dev/null || { echo "ERROR: aarch64-linux-gnu-gcc not found"; exit 1; }
+command -v "${CROSS_USER}gcc" >/dev/null || { echo "ERROR: ${CROSS_USER}gcc not found (set CROSS_USER=...)"; exit 1; }
 command -v dtc >/dev/null || { echo "ERROR: dtc not found"; exit 1; }
 command -v python3 >/dev/null || { echo "ERROR: python3 not found"; exit 1; }
 
@@ -24,10 +28,10 @@ sed -i 's|^\tphy_full();$|\t/* v17: USB PHY is brought up by the kernel driver t
 
 # 2. Build static init binary
 echo "== Building initramfs /init"
-aarch64-linux-gnu-gcc -static -nostdlib -ffreestanding -fno-builtin -fno-stack-protector \
+"${CROSS_USER}gcc" -static -nostdlib -ffreestanding -fno-builtin -fno-stack-protector \
   -fno-tree-loop-distribute-patterns -O1 -Wall -Wl,--build-id=none \
   -o artifacts/init rootfs/init.c
-aarch64-linux-gnu-strip artifacts/init
+"${CROSS_USER}strip" artifacts/init
 
 # 3. Ensure arm64 static busybox exists in artifacts/busybox
 if [ ! -f artifacts/busybox ]; then
@@ -75,7 +79,10 @@ cd "$ROOT/linux"
 
 # 7. Apply patches idempotently
 echo "== Applying kernel patches"
-for p in ../kernel/patches/*.patch; do
+# Trees rebased with the port already committed (o1s-7.4 branch) skip this.
+PATCHES=(../kernel/patches/*.patch)
+git log -1 --format=%s --grep="port from o1s-mainline" 2>/dev/null | grep -q . && { echo "  port already committed in linux/, skipping patches"; PATCHES=(); }
+for p in "${PATCHES[@]}"; do
   if patch -p1 -N --dry-run -s < "$p" >/dev/null 2>&1; then
     patch -p1 -N -s < "$p" && echo "  applied $(basename "$p")"
   else
@@ -144,7 +151,7 @@ grep -q t2s-audio-machine sound/soc/samsung/Makefile || echo 'obj-$(CONFIG_SND_S
 
 # 9. Configure kernel
 echo "== Configuring kernel"
-M=(make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-)
+if [ "$KERNEL_LLVM" = 1 ]; then M=(make ARCH=arm64 LLVM=1); else M=(make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-); fi
 "${M[@]}" tinyconfig
 scripts/kconfig/merge_config.sh -m .config \
   ../artifacts/o1s-base.fragment \
@@ -174,9 +181,15 @@ scripts/kconfig/merge_config.sh -m .config \
   ../kernel/config/t2s-thermal.fragment \
   ../kernel/config/t2s-perf.fragment \
   ../kernel/config/t2s-dvfs.fragment \
-  ../kernel/config/t2s-abox2100.fragment
+  ../kernel/config/t2s-abox2100.fragment \
+  ../kernel/config/o1s-phosh.fragment \
+  ../kernel/config/o1s-rebootmode.fragment \
+  ../kernel/config/o1s-haptics.fragment
 "${M[@]}" olddefconfig
 
+for k in RUST ANDROID_BINDER_IPC_RUST; do
+  grep -qE "^CONFIG_${k}=y" .config || { echo "FATAL: CONFIG_${k} not enabled (Droidloom needs Rust Binder: install rust rust-src rust-bindgen, build with KERNEL_LLVM=1; see make rustavailable)"; exit 1; }
+done
 for k in DRM DRM_PANFROST DRM_EXYNOS2100_SCANOUT DRM_UDL EXYNOS_IOMMU; do
   grep -qE "^CONFIG_${k}=y" .config || { echo "FATAL: CONFIG_${k} not enabled"; exit 1; }
 done

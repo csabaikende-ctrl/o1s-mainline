@@ -1,0 +1,23 @@
+[Unit]
+Description=Broadcom sensor hub (Samsung lhd) for accelerometer, compass and light
+After=systemd-udevd.service local-fs.target
+Before=iio-sensor-proxy.service
+# Only on the S21 (no hub anywhere else, e.g. QEMU).
+ConditionFirmware=device-tree-compatible(samsung,o1s)
+
+[Service]
+Type=simple
+ExecStartPre=/usr/local/bin/o1s-sensorhub-prepare
+ExecStartPost=/usr/local/bin/o1s-sensorhub-enable
+TimeoutStartSec=90
+# Stock bionic lhd from the device's vendor partition (see tools/sensorhub).
+# The bionic library path is set through env so it applies to lhd only, not
+# to the (glibc) ExecStartPre helper.
+ExecStart=/usr/bin/env LD_LIBRARY_PATH=/opt/lhd-root/lib64 LD_PRELOAD=/opt/lhd-root/lib64/lhd_shim.so /opt/lhd-root/bin/linker64 /opt/lhd-root/bin/lhd /opt/lhd-root/etc/lhd-linux.conf
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:/var/log/lhd/lhd-stdout.txt
+StandardError=append:/var/log/lhd/lhd-stdout.txt
+
+[Install]
+WantedBy=multi-user.target

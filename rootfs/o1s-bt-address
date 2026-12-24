@@ -1,0 +1,94 @@
+#!/bin/sh
+# o1s-bt-address - give the BCM4375 Bluetooth controller a stable address of
+# its own.
+#
+# Stock Android programs the factory address from the efs partition, which
+# Linux does not touch. Without it every o1s phone running this port shares
+# the device tree's placeholder (local-bd-address), so paired devices cannot
+# tell two such phones apart. This derives a per-device address from the
+# phone's serial number (falling back to /etc/machine-id), marks it locally
+# administered, and programs it through the kernel's mgmt interface. The same
+# phone always gets the same address, so pairings survive reboots.
+#
+# Usage: o1s-bt-address          program the address (run before bluetoothd)
+#        o1s-bt-address --print  only print the address it would use
+# No set -e: btmgmt fails transiently while the controller is still coming
+# up after o1s-wireless-rebind, and the retry loop below handles that.
+set -u
+
+HCI=hci0
+IDX=0
+
+serial=""
+if [ -r /sys/firmware/devicetree/base/serial-number ]; then
+  serial=$(tr -d '\000' < /sys/firmware/devicetree/base/serial-number)
+fi
+if [ -z "$serial" ]; then
+  serial=$(sed -n 's/.*androidboot\.serialno=\([^ ]*\).*/\1/p' /proc/cmdline)
+fi
+if [ -z "$serial" ] && [ -r /etc/machine-id ]; then
+  serial=$(cat /etc/machine-id)
+fi
+[ -n "$serial" ] || { echo "o1s-bt-address: no serial number or machine-id" >&2; exit 1; }
+
+h=$(printf 'o1s-bt-address:%s' "$serial" | sha256sum | cut -c1-12)
+# First octet: locally administered (bit 1 set), unicast (bit 0 clear).
+o1=$(( (0x$(printf %s "$h" | cut -c1-2) | 0x02) & 0xfe ))
+addr=$(printf '%02X:%s:%s:%s:%s:%s' "$o1" \
+  "$(printf %s "$h" | cut -c3-4)" "$(printf %s "$h" | cut -c5-6)" \
+  "$(printf %s "$h" | cut -c7-8)" "$(printf %s "$h" | cut -c9-10)" \
+  "$(printf %s "$h" | cut -c11-12)" | tr 'a-f' 'A-F')
+
+if [ "${1:-}" = "--print" ]; then
+  echo "$addr"
+  exit 0
+fi
+
+# The UART controller appears only after o1s-wireless-rebind re-probes it.
+i=0
+while [ ! -e /sys/class/bluetooth/$HCI ] && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done
+if [ ! -e /sys/class/bluetooth/$HCI ]; then
+  echo "o1s-bt-address: $HCI not present, nothing to do"
+  exit 0
+fi
+# Give the controller time to finish its patch download and setup.
+i=0
+while ! btmgmt --index $IDX info 2>/dev/null | grep -q "current settings" && [ $i -lt 15 ]; do
+  sleep 1; i=$((i + 1))
+done
+sleep 2
+
+current=$(btmgmt --index $IDX info 2>/dev/null | sed -n 's/^[[:space:]]*addr \([0-9A-Fa-f:]*\).*/\1/p' | head -n1 | tr 'a-f' 'A-F')
+if [ "$current" = "$addr" ]; then
+  echo "o1s-bt-address: $HCI already uses $addr"
+  exit 0
+fi
+
+getaddr() {
+  btmgmt --index $IDX info 2>/dev/null | sed -n 's/^[[:space:]]*addr \([0-9A-Fa-f:]*\).*/\1/p' | head -n1 | tr 'a-f' 'A-F'
+}
+
+# The kernel only accepts a new public address while the controller is off;
+# it then powers it back up and programs the address (btbcm_set_bdaddr).
+# bluetoothd (often D-Bus-activated again right away by PipeWire) can power
+# the controller back on in between, so power-off and set are retried.
+try=0
+while [ $try -lt 5 ]; do
+  try=$((try + 1))
+  btmgmt --index $IDX power off >/dev/null 2>&1
+  out=$(btmgmt --index $IDX public-addr "$addr" 2>&1)
+  i=0
+  while [ $i -lt 8 ]; do
+    current=$(getaddr)
+    [ "$current" = "$addr" ] && break 2
+    sleep 1; i=$((i + 1))
+  done
+  echo "o1s-bt-address: attempt $try did not apply ($(printf %s "$out" | tail -n1))" >&2
+done
+
+if [ "$current" = "$addr" ]; then
+  echo "o1s-bt-address: $HCI address set to $addr"
+else
+  echo "o1s-bt-address: could not set $addr (controller reports ${current:-nothing})" >&2
+  exit 1
+fi
