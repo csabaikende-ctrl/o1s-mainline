@@ -3,6 +3,24 @@
 Status: not started. These notes compare the S21 with the r8q (Galaxy S20 FE)
 fingerprint plan in omamobile/omamobile (`device/r8q/FINGERPRINT-PLAN.md`).
 
+## Known blocker (read first)
+
+The t2s project (Galaxy S21+, same Exynos 2100 and TEEGRIS) already went
+further than this port: see `docs/UPSTREAM.md` section 3.14.
+
+- tzdev loads, the EL3 handshake completes, `/dev/tzdev` appears, and TAs
+  that live inside EL3 can be opened and called.
+- File-based TAs (FINGER, GATEKEEPER and the driver TAs) always fail with
+  `TEEC_ERROR_SECURITY` at the EL3 ACSD check (`verify_ta_image`). Every way
+  of uploading the genuine `startup.tzar` panicked EL3 userboot.
+- The qbt2000 driver probes and switches LDO24, but SPI2/USI2 is guarded by
+  the TZASC: writing its `SW_CONF` hung the bus in every clock setting. No
+  finger events ever arrived.
+
+The check is in EL3 firmware, which is the same on the S21, so expect the same
+result here. The tzdev and qbt2000 ports below stay as research only. Never
+write the USI2 `SW_CONF` register from Linux.
+
 ## The S21's hardware and stock stack
 
 - Sensor: Qualcomm 3D Sonic (ultrasonic), `compatible = "qcom,qbt2000"` in the

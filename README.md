@@ -48,7 +48,7 @@ was derived from [t2s-mainline-linux](https://github.com/jimmycarles9991-glitch/
 
 **Written but not yet tested on the phone:**
 - vibrator: MAX77705 haptic over the Exynos PWM, see [`docs/VIBRATOR.md`](docs/VIBRATOR.md)
-- fingerprint: qbt2000 and TEEGRIS `tzdev` drivers build, but nothing is installed; see [`docs/FINGERPRINT-NOTES.md`](docs/FINGERPRINT-NOTES.md)
+- fingerprint: qbt2000 and TEEGRIS `tzdev` drivers build, but nothing is installed. The t2s project found it blocked by EL3 firmware on the same chip, so it is unlikely to work; see [`docs/FINGERPRINT-NOTES.md`](docs/FINGERPRINT-NOTES.md)
 
 **Not yet:** cameras, modem (calls, SMS, mobile data).
 
