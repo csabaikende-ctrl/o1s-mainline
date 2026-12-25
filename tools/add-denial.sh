@@ -24,6 +24,11 @@ FPR=AE4108FA5E91E26BE0EE331E0F5B3AD16E023091
 KEY_URL=https://packages.denialwm.org/denial-repo-key.asc
 
 fail() { echo "add-denial: $*" >&2; exit 1; }
+OVL=$ROOT/artifacts/tether-overlay.qcow2
+# The tethered overlay records the phone's changes on top of this image's
+# blocks; changing the image underneath it corrupts what the phone sees.
+[ "$IMG" -ef "$ROOT/artifacts/rootfs-o1s.img" ] && [ -e "$OVL" ] && \
+  fail "$OVL exists: stop tether-root.sh and delete the overlay first (the phone's changes in it, e.g. the SSH key, are lost)"
 [ "$(id -u)" = 0 ] || fail "run as root (sudo)"
 [ -f "$IMG" ] || fail "missing $IMG (run tools/build-rootfs.sh first)"
 command -v arch-chroot >/dev/null || fail "arch-chroot missing"
