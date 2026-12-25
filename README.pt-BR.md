@@ -19,7 +19,7 @@
 > `pit`, `modem`, `efs`, `sec_efs` ou `cpefs`. Grave com o
 > [Brokkr](https://github.com/Gabriel2392/brokkr-flash), **somente no slot AP**.
 
-A documentação em `docs/` está em inglês.
+A documentação em português fica em [`docs/pt-BR/`](docs/pt-BR/INDEX.md).
 
 ## Sobre
 
@@ -53,8 +53,8 @@ deriva do [t2s-mainline-linux](https://github.com/jimmycarles9991-glitch/t2s-mai
 | Reiniciar para o Android / modo download | Nó `reboot-mode` na DT |
 
 **Escrito, mas ainda não testado no aparelho:**
-- vibração: háptico MAX77705 pelo PWM do Exynos, veja [`docs/VIBRATOR.md`](docs/VIBRATOR.md)
-- digital: os drivers qbt2000 e TEEGRIS `tzdev` compilam, mas nada é instalado. O projeto t2s descobriu que o firmware EL3 bloqueia a digital no mesmo chip, então é improvável que funcione; veja [`docs/FINGERPRINT-NOTES.md`](docs/FINGERPRINT-NOTES.md)
+- vibração: háptico MAX77705 pelo PWM do Exynos, veja [`docs/pt-BR/VIBRATOR.md`](docs/pt-BR/VIBRATOR.md)
+- digital: os drivers qbt2000 e TEEGRIS `tzdev` compilam, mas nada é instalado. O projeto t2s descobriu que o firmware EL3 bloqueia a digital no mesmo chip, então é improvável que funcione; veja [`docs/pt-BR/FINGERPRINT-NOTES.md`](docs/pt-BR/FINGERPRINT-NOTES.md)
 
 **Ainda não:** microfone, câmeras, modem (chamadas, SMS, dados móveis).
 
@@ -68,11 +68,11 @@ deriva do [t2s-mainline-linux](https://github.com/jimmycarles9991-glitch/t2s-mai
 3. Desligue o aparelho e segure **Volume Up + Power**.
 
 O guia completo cobre a instalação nativa, o app helper, a volta ao original e
-o compartilhamento de imagens: [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md).
+o compartilhamento de imagens: [`docs/pt-BR/USER-GUIDE.md`](docs/pt-BR/USER-GUIDE.md).
 
 **No Windows:** a gravação funciona com a versão Windows do Brokkr, e a
 instalação nativa não precisa de PC depois. Os scripts de build e de tether
-precisam de Linux; eles podem rodar no WSL2, veja [`docs/WSL.md`](docs/WSL.md)
+precisam de Linux; eles podem rodar no WSL2, veja [`docs/pt-BR/WSL.md`](docs/pt-BR/WSL.md)
 (ainda não testado).
 
 ## Compilando
@@ -99,9 +99,9 @@ sudo tools/build-rootfs.sh                                      # imagem raiz Ar
 - `STOCK` é um backup do `boot.img` do seu próprio aparelho.
 - Os firmwares (Wi-Fi, Bluetooth, toque, DSP de áudio, sensor hub) precisam vir
   do seu próprio aparelho ou ROM. Nenhum é distribuído: veja
-  [`firmware/README.md`](firmware/README.md).
+  [`firmware/README.pt-BR.md`](firmware/README.pt-BR.md).
 - Os patches do kernel são explicados em
-  [`kernel/patches/o1s-7.4-tree/README.md`](kernel/patches/o1s-7.4-tree/README.md).
+  [`kernel/patches/o1s-7.4-tree/README.pt-BR.md`](kernel/patches/o1s-7.4-tree/README.pt-BR.md).
 
 ## S21 Linux Helper e a ROM
 
@@ -113,7 +113,7 @@ rapidamente. Ele funciona de três formas:
 - ou avisa que não consegue nenhuma das duas
 
 As mudanças da ROM estão nos branches `picked-16` das árvores de dispositivo
-o1s e universal2100-common: veja [`docs/ROM.md`](docs/ROM.md). A instalação
+o1s e universal2100-common: veja [`docs/pt-BR/ROM.md`](docs/pt-BR/ROM.md). A instalação
 nativa precisa de uma ROM compilada com `EXYNOS2100_METADATA_ENCRYPTION=false`.
 
 ## Estrutura do projeto
@@ -130,15 +130,15 @@ o1s-mainline/
 └── tools/        # scripts de build, gravação, tether, instalação e testes
 ```
 
-## Documentação (em inglês)
+## Documentação
 
-- [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md): boot, instalação tethered e
+- [`docs/pt-BR/USER-GUIDE.md`](docs/pt-BR/USER-GUIDE.md): boot, instalação tethered e
   nativa, uso diário, volta ao original
-- [`docs/WSL.md`](docs/WSL.md): usando as ferramentas no Windows
-- [`docs/STATUS.md`](docs/STATUS.md): status de cada subsistema
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): fluxo de boot, layout do kernel e da DTS
-- [`docs/PITFALLS.md`](docs/PITFALLS.md): armadilhas do bring-up e suas soluções
-- [`docs/INDEX.md`](docs/INDEX.md): todo o resto
+- [`docs/pt-BR/WSL.md`](docs/pt-BR/WSL.md): usando as ferramentas no Windows
+- [`docs/pt-BR/STATUS.md`](docs/pt-BR/STATUS.md): status de cada subsistema
+- [`docs/pt-BR/ARCHITECTURE.md`](docs/pt-BR/ARCHITECTURE.md): fluxo de boot, layout do kernel e da DTS
+- [`docs/pt-BR/PITFALLS.md`](docs/pt-BR/PITFALLS.md): armadilhas do bring-up e suas soluções
+- [`docs/pt-BR/INDEX.md`](docs/pt-BR/INDEX.md): todo o resto
 
 ## Créditos
 

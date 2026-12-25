@@ -1,5 +1,7 @@
 # Mesa patch
 
+> 🇧🇷 [Português](README.pt-BR.md)
+
 `patch_mesa_g78.py` adds the Samsung Exynos 2100 Mali-G78 (GPU_PROD_ID
 0x9202, PAN_PROD_ID(9,2,2)) to Mesa's Panfrost model table
 (`src/panfrost/model/pan_model.c`). Developed against Mesa 26.2.4 and used with

@@ -1,5 +1,7 @@
 # Vibrator (MAX77705 haptic, LRA)
 
+> 🇧🇷 [Português](pt-BR/VIBRATOR.md)
+
 Status: kernel and DT support written 2026-12-24. Builds, but has NOT been tested on hardware yet.
 
 ## Hardware (from the stock o1s DT, r22)

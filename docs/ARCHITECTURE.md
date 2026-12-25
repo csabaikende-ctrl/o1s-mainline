@@ -1,5 +1,7 @@
 # Architecture
 
+> 🇧🇷 [Português](pt-BR/ARCHITECTURE.md)
+
 ## Boot Flow
 1. Samsung S-Boot initializes DRAM, the EL3/EL2 firmware and the `s6e3fab` AMOLED panel (`1080x2400`, framebuffer at `0xfa000000`).
 2. A normal power-on loads `BOOT` and starts Android. **Volume Up + Power** loads `RECOVERY`, which holds this port.

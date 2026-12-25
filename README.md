@@ -5,6 +5,10 @@
 </p>
 
 <p align="center">
+  <a href="README.md">English</a> | <a href="README.pt-BR.md">Português</a>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/helper-03-home-ready.png" width="220" alt="S21 Linux Helper app">
   &nbsp;
   <img src="docs/screenshots/linux-01-phoc-starting-qemu.png" width="220" alt="Linux booting">

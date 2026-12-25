@@ -1,0 +1,177 @@
+# Digital no S21 (o1s): notas
+
+> 🇺🇸 [English](../FINGERPRINT-NOTES.md)
+
+Status: só pesquisa, muito provavelmente bloqueada (veja abaixo). Os drivers do
+kernel qbt2000 e tzdev compilam, e o nó TEEGRIS está na DT; nada é instalado.
+Estas notas comparam o S21 com o plano de digital do r8q (Galaxy S20 FE) em
+omamobile/omamobile (`device/r8q/FINGERPRINT-PLAN.md`).
+
+## Bloqueio conhecido (leia primeiro)
+
+O projeto t2s (Galaxy S21+, mesmo Exynos 2100 e TEEGRIS) já foi mais longe que
+este porte: veja a seção 3.14 do `docs/UPSTREAM.md`.
+
+- O tzdev carrega, o handshake com o EL3 termina, o `/dev/tzdev` aparece, e os
+  TAs que ficam dentro do EL3 podem ser abertos e chamados.
+- Os TAs carregados de arquivo (FINGER, GATEKEEPER e os TAs de driver) sempre
+  falham com `TEEC_ERROR_SECURITY` na checagem ACSD do EL3
+  (`verify_ta_image`). Todas as formas de enviar o `startup.tzar` original
+  deram panic no userboot do EL3.
+- O driver qbt2000 inicia e liga o LDO24, mas o SPI2/USI2 é protegido pelo
+  TZASC: escrever o `SW_CONF` dele travou o barramento em todas as
+  configurações de clock. Nenhum evento de dedo chegou.
+
+A checagem fica no firmware EL3, que é o mesmo no S21, então espere o mesmo
+resultado aqui. Os portes do tzdev e do qbt2000 abaixo ficam só como pesquisa.
+Nunca escreva o registrador `SW_CONF` do USI2 pelo Linux.
+
+## O hardware e a pilha original do S21
+
+- Sensor: Qualcomm 3D Sonic (ultrassônico), `compatible = "qcom,qbt2000"` na
+  árvore de dispositivos original (`o1s_eur_openx_w01_r16.dts`, nó `qbt2000`),
+  com as linhas `qcom,ipc-gpio` e `qcom,wuhb-gpio` (despertar/detecção do
+  dedo).
+- Driver original do kernel: `drivers/fingerprint/qbt2000_common.c` /
+  `qbt2000_spidev.c`. Como o driver Goodix do r8q, ele só cuida de energia,
+  reset, interrupções de detecção do dedo e clocks; os dados da imagem passam
+  pelo mundo seguro.
+- Mundo seguro: TEEGRIS da Samsung (Exynos), acessado pelo driver `tzdev` da
+  Samsung (`drivers/misc/tzdev`, `/dev/tzdev`). Não é o QSEE da Qualcomm.
+
+## O que os arquivos do S21 mostram (de proprietary_vendor_samsung_o1s)
+
+- `vendor/lib64/libbauthserver.so` exporta a mesma API C simples do r8q:
+  `ss_fingerprint_open`, `_close`, `_pre_enroll`, `_enroll`, `_post_enroll`,
+  `_authenticate`, `_enumerate`, `_remove`, `_cancel`, `_request`,
+  `_get_auth_id`, `_set_active_group`.
+- Ela precisa de `libbauthtzcommon.so`, `libteecl.so` (o cliente TEEGRIS da
+  Samsung), `libbinder`, `libutils`, `libcutils`, `liblog`, `libcrypto` e das
+  quatro bibliotecas de teste de sensor (egis, goodix, qfp, synaptics). Todas
+  estão no repositório vendor ou na imagem system da ROM.
+- `libbauthtzcommon.so` conversa com o app confiável por chamadas padrão
+  GlobalPlatform (`TEEC_InitializeContext`, `TEEC_OpenSession`,
+  `TEEC_InvokeCommand`, memória compartilhada), além das
+  `TEECS_SetCluster`/`TEECS_OpenSession` da Samsung.
+- O app confiável da digital é
+  `vendor/tee/00000000-0000-0000-0000-46494e474502` ("FINGE" em hex); os apps
+  de driver do TEEGRIS ficam em `vendor/tee/driver/`.
+
+## Lado do kernel do TEEGRIS (`tzdev`, kernel Lineage original)
+
+- Tamanho: 40 arquivos C, cerca de 285 KB (`drivers/misc/tzdev`).
+  Independente: chamadas SMC para o mundo seguro, um dispositivo de caractere,
+  memória compartilhada e sockets "entre mundos". Compilado como módulo no
+  original (`CONFIG_TZDEV=m`).
+- Opções originais: `TEEGRIS_VERSION=4`, `TZDEV_SK_MULTICORE`, `TZLOG`,
+  `TZ_BOOT_LOG`, `TZIRS`, `TZDEV_IWI_EVENT=900`, `TZDEV_IWI_PANIC=901`,
+  `TZDEV_SWD_PANIC_IS_CRITICAL=y`, `ION_FD2PHYS=y`.
+- Problemas no mainline: o ION não existe mais. O `ION_FD2PHYS` é uma parte
+  opcional (dma-buf para endereço físico); verifique se o caminho da digital
+  precisa dele antes de portá-lo para dma-heaps.
+- Árvore de dispositivos: um nó, do `exynos2100.dts`:
+  `teegris { compatible = "samsung,teegris"; interrupts = <0 0x364 4>, <0 0x365 4>; };`
+  (SPI 868 = evento, SPI 869 = panic do mundo seguro). Nossa DTS já reserva a
+  memória de log do TEEGRIS (`log_teegris@f4b00000`).
+- Segurança: com `TZDEV_SWD_PANIC_IS_CRITICAL`, um panic do mundo seguro
+  derruba o aparelho inteiro. O driver do kernel em si nunca toca no efs nem
+  no RPMB; o armazenamento seguro passa por daemons do espaço do usuário, que
+  no original escrevem no efs e persistem. Eles precisam apontar para cópias
+  no userdata antes de qualquer teste.
+- Drivers de sensor no original: `SENSORS_QBT2000=m` e
+  `SENSORS_FINGERPRINT_LSI=y`.
+
+## O que vale do plano do r8q
+
+- Nenhum driver nativo do libfprint: captura, comparação e chaves dos modelos
+  ficam num app confiável assinado; o protocolo não é público. Mesma conclusão
+  aqui.
+- A ideia da ponte: a `libbauthserver.so` da Samsung exporta pontos de entrada
+  C simples (`ss_fingerprint_open`, `_enroll`, `_authenticate`, `_enumerate`,
+  `_remove`, `_cancel`). Um pequeno programa bionic pode chamá-los diretamente
+  e conversar com o fprintd, pulando servicemanager, Gatekeeper e Keymaster. Já
+  rodamos um daemon bionic original assim para o sensor hub
+  (`tools/sensorhub`: `linker64` + shim de `LD_PRELOAD`), então o mesmo padrão
+  serve.
+- Mantenha os pedidos de armazenamento seguro em cópias no userdata; nunca
+  deixe que cheguem ao efs.
+
+## O que não vale
+
+- O trabalho de kernel deles é QSEECOM (`/dev/qseecom` sobre `qcom_scm`). O
+  S21 precisa do `tzdev` para o TEEGRIS, além das partes do TEEGRIS no espaço
+  do usuário (carregador de apps confiáveis e daemons de armazenamento) da
+  partição vendor. Portar o `tzdev` para o 7.4 era a maior incógnita.
+- Nada de trabalho de sensor óptico: nem ponto HBM no painel nem máscara branca
+  para um sensor ultrassônico. Eventos de toque de "dedo no sensor" ainda podem
+  importar.
+
+## Primeiros passos (quando for retomado)
+
+1. Feito: arquivos e exports listados acima. Próximo (precisa do aparelho,
+   `adb pull` só de leitura do /vendor): `libteecl.so`, os daemons do TEEGRIS e
+   seus arquivos .rc de init, para ver quais ioctls e caminhos de
+   armazenamento eles usam. Eles não estão no proprietary_vendor_samsung_o1s.
+2. Verificar o que o `tzdev` precisa do kernel (interface SMC, regiões de
+   memória) e se o app confiável carrega sem o init do Android.
+3. Só então portar o controle de energia/IRQ do `qbt2000` e escrever a ponte.
+
+## Progresso (2026-12-24)
+
+- `linux/drivers/fingerprint/`: driver `qbt2000` original mais a classe
+  `fingerprint_sysfs` da Samsung, atualizados para o 7.4 (class_create,
+  mudanças nas APIs de timer e GPIO, remove sem retorno). Compila como dois
+  módulos, fora da config do kernel:
+  `make ARCH=arm64 LLVM=1 M=drivers/fingerprint modules`. Não é instalado nem
+  carregado em lugar nenhum; os scripts de imagem não pegam esses módulos.
+  O driver só cuida de energia, pinos e das interrupções de detecção de dedo /
+  IPC; os dados do sensor passam pelo TEEGRIS.
+- `tools/fingerprint/pull-stock-tee.sh`: cópia só de leitura da `libteecl.so`,
+  dos daemons de TEE/biometria e seus scripts de init da Lineage original, além
+  do nó `qbt2000` da árvore de dispositivos ao vivo (bancos de GPIO reais e a
+  alimentação `VDD_BTP_1P8`; a DTS original só tem phandles não resolvidos).
+  Sem debugfs, sem efs, sem dispositivos de bloco.
+- Ainda falta antes de um primeiro teste: um nó `qbt2000` na DTS (precisa do
+  nó ao vivo da cópia) e o cliente TEE do espaço do usuário. O porte do
+  `tzdev` e o nó do TEEGRIS estão prontos (abaixo).
+
+## Porte do tzdev (driver de kernel do TEEGRIS), 2026-12-24
+
+`linux/drivers/misc/tzdev/` tem o tzdev da Samsung, copiado do kernel Lineage
+original e compilado fora da árvore:
+
+    make ARCH=arm64 LLVM=1 M=drivers/misc/tzdev modules
+
+O arquivo `Kbuild` de lá fixa as opções nos valores originais do
+exynos2100/o1s (TEEGRIS 4, evento/panic IWI 900/901, SK multicore, TZLOG com 8
+páginas, TZIRS, log de boot, panic do mundo seguro é crítico). O ION_FD2PHYS
+ficou de fora porque o ION não existe mais no mainline. O tzdev não está no
+Makefile nem no Kconfig de drivers/misc, e nenhum script de imagem o instala.
+
+Mudanças para o 7.4:
+- `crypto/sha.h` -> `crypto/sha2.h`; `class_create()` recebe um argumento.
+- Nova assinatura do `get_user_pages_remote()`; `KSTAT_QUERY_FLAGS` ->
+  `AT_STATX_SYNC_AS_STAT`.
+- `get/put_online_cpus()` -> `cpus_read_lock/unlock()`.
+- `struct timespec` + `getnstimeofday()` -> `timespec64` +
+  `ktime_get_real_ts64()`.
+- Escritas em `vma->vm_flags` -> `vm_flags_set()/vm_flags_clear()`.
+- freezer_count()/freezer_do_not_count() foram removidos do mainline: a espera
+  usa `TASK_UNINTERRUPTIBLE | TASK_FREEZABLE` no lugar.
+- Import do namespace VFS do Android GKI removido (não existe no mainline).
+- Símbolos não exportados substituídos: `irq_to_desc()` ->
+  `irq_get_irq_data()`, `sched_setscheduler()` -> `sched_set_fifo()`
+  (prioridade de tempo real média em vez da máxima), `get_mm_exe_file()` ->
+  helper local que pega o `mm->exe_file` com a trava de leitura do mmap.
+
+Resultado: o tzdev.ko compila (83 KB) só com avisos de protótipo faltando e
+dois avisos antigos do código original. Ele NÃO foi carregado no hardware.
+
+Antes de carregá-lo no aparelho:
+- Feito: a DTS tem o nó `samsung,teegris` com as interrupções SPI 868 e 869
+  (`<0 0x364 4>, <0 0x365 4>`).
+- Com SWD_PANIC_IS_CRITICAL, um panic do mundo seguro dá panic no kernel,
+  então o primeiro carregamento deve ser num boot tethered, onde reiniciar não
+  faz mal.
+- O lado do espaço do usuário (libteecl.so, tzdaemon e companhia) ainda
+  precisa vir do tools/fingerprint/pull-stock-tee.sh.

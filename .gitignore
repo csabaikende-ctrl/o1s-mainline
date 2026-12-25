@@ -48,6 +48,7 @@ inner14.sh
 /mesa/*
 !/mesa/patch_mesa_g78.py
 !/mesa/README.md
+!/mesa/README.pt-BR.md
 
 # Build artifacts
 *.o

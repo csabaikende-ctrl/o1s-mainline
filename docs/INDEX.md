@@ -1,5 +1,7 @@
 # Documentation Index
 
+> 🇧🇷 [Português](pt-BR/INDEX.md)
+
 - [`USER-GUIDE.md`](USER-GUIDE.md) — How to boot, install, use and remove Linux on the phone today (recovery slot, tethered and native, helper app).
 - [`WSL.md`](WSL.md) — Using the tools from Windows: Brokkr, WSL2 builds and the tethered boot with usbipd-win (not tested yet).
 - [`STATUS.md`](STATUS.md) — What works, what is built but untested, blockers and next steps; older 7.3 records as history.

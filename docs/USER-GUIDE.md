@@ -1,5 +1,7 @@
 # S21 Linux: user guide
 
+> 🇧🇷 [Português](pt-BR/USER-GUIDE.md)
+
 Mainline Linux 7.4 with Arch Linux ARM on the Galaxy S21 (SM-G991B, `o1s`),
 next to Android. This guide covers the current setup.
 

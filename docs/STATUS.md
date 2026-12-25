@@ -1,5 +1,7 @@
 # Project Status
 
+> 🇧🇷 [Português](pt-BR/STATUS.md)
+
 ## Current State (2026-12-25)
 Mainline Linux `7.4.0-o1s4+` boots on the Samsung Galaxy S21 (`SM-G991B`, `o1s`) from the
 RECOVERY partition (Volume Up + Power), so Android stays on `BOOT` and keeps working. The root

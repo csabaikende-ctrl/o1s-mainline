@@ -1,5 +1,7 @@
 # Pitfalls
 
+> 🇧🇷 [Português](pt-BR/PITFALLS.md)
+
 Curated lessons and non-obvious hardware/bring-up gotchas on `o1s` (SM-G991B).
 
 ## DWC3 xHCI host hang behind USB 2.0 hubs

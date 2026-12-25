@@ -1,5 +1,7 @@
 # Firmware (SM-G991B / o1s)
 
+> 🇧🇷 [Português](README.pt-BR.md)
+
 No proprietary blobs are shipped in this repository. They come from your own
 phone or your own copy of the stock vendor files. `tools/build-rootfs.sh` reads
 them from `FW_DIR` (default:

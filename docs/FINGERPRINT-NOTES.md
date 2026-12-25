@@ -1,7 +1,10 @@
 # Fingerprint on the S21 (o1s): notes
 
-Status: not started. These notes compare the S21 with the r8q (Galaxy S20 FE)
-fingerprint plan in omamobile/omamobile (`device/r8q/FINGERPRINT-PLAN.md`).
+> 🇧🇷 [Português](pt-BR/FINGERPRINT-NOTES.md)
+
+Status: research only, most likely blocked (see below). The qbt2000 and tzdev
+kernel drivers build, and the TEEGRIS DT node is in; nothing is installed.
+These notes compare the S21 with the r8q (Galaxy S20 FE) fingerprint plan in omamobile/omamobile (`device/r8q/FINGERPRINT-PLAN.md`).
 
 ## Known blocker (read first)
 
@@ -114,8 +117,9 @@ write the USI2 `SW_CONF` register from Linux.
   the live `qbt2000` device tree node (real GPIO banks and the `VDD_BTP_1P8`
   supply; the stock DTS only has unresolved phandles). No debugfs, no efs,
   no block devices.
-- Still missing before a first test: a DTS node, the `tzdev` port, and the
-  user-space TEE client.
+- Still missing before a first test: a `qbt2000` DTS node (needs the live
+  node from the pull) and the user-space TEE client. The `tzdev` port and the
+  TEEGRIS node are done (below).
 
 ## tzdev (TEEGRIS kernel driver) port, 2026-12-24
 
@@ -148,7 +152,8 @@ Result: tzdev.ko builds (83 KB) with only missing-prototype and two old
 upstream warnings. It has NOT been loaded on hardware.
 
 Before loading it on the phone:
-- The DTS needs the `samsung,teegris` node with interrupts `<0 0x364 4>, <0 0x365 4>`.
+- Done: the DTS has the `samsung,teegris` node with interrupts SPI 868 and 869
+  (`<0 0x364 4>, <0 0x365 4>`).
 - With SWD_PANIC_IS_CRITICAL a secure-world panic panics the kernel, so the
   first load should be on a tethered boot where a reboot is harmless.
 - The user-space side (libteecl.so, tzdaemon and friends) still has to come
