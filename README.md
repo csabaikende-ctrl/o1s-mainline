@@ -85,13 +85,18 @@ tools/apply-kernel-patches.sh
 Then:
 
 ```bash
+tools/build-busybox.sh                                      # static ARM64 busybox (once)
 KERNEL_LLVM=1 STOCK=/path/to/your/boot.img tools/build.sh   # kernel, modules, DTB
 tools/build-recovery.sh                                     # tethered recovery image + Odin tar
 O1S_ROOT=data tools/build-recovery.sh                       # native recovery image
-sudo tools/build-rootfs.sh                                  # Arch Linux ARM root image
+sudo O1S_USER=user O1S_PIN=<your-pin> tools/build-rootfs.sh # Arch Linux ARM root image
 ```
 
 - `STOCK` is a `boot.img` backup from your own phone.
+- `O1S_PIN` is the numeric login password and lock-screen PIN baked into the
+  root image (there is no default). Pick your own; for an image to share, use
+  `tools/make-release-image.sh`, which removes it again.
+- `tools/check-host.sh` checks that the PC has everything first.
 - Firmware (Wi-Fi, Bluetooth, touch, audio DSP, sensor hub) must come from your
   own device or ROM. None is shipped: see [`firmware/README.md`](firmware/README.md).
 - The kernel patches are explained in

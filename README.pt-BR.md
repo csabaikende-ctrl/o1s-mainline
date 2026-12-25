@@ -88,13 +88,18 @@ tools/apply-kernel-patches.sh
 Depois:
 
 ```bash
+tools/build-busybox.sh                                          # busybox ARM64 estático (uma vez)
 KERNEL_LLVM=1 STOCK=/caminho/para/seu/boot.img tools/build.sh   # kernel, módulos, DTB
 tools/build-recovery.sh                                         # imagem recovery tethered + tar Odin
 O1S_ROOT=data tools/build-recovery.sh                           # imagem recovery nativa
-sudo tools/build-rootfs.sh                                      # imagem raiz Arch Linux ARM
+sudo O1S_USER=user O1S_PIN=<seu-pin> tools/build-rootfs.sh      # imagem raiz Arch Linux ARM
 ```
 
 - `STOCK` é um backup do `boot.img` do seu próprio aparelho.
+- `O1S_PIN` é a senha numérica de login e o PIN da tela de bloqueio gravados na
+  imagem raiz (não existe padrão). Escolha o seu; para uma imagem que vai ser
+  compartilhada, use `tools/make-release-image.sh`, que tira a senha de novo.
+- `tools/check-host.sh` confere antes se o PC tem tudo.
 - Os firmwares (Wi-Fi, Bluetooth, toque, DSP de áudio, sensor hub) precisam vir
   do seu próprio aparelho ou ROM. Nenhum é distribuído: veja
   [`firmware/README.pt-BR.md`](firmware/README.pt-BR.md).

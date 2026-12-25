@@ -36,7 +36,7 @@ echo "== Building initramfs /init"
 # 3. Ensure arm64 static busybox exists in artifacts/busybox
 if [ ! -f artifacts/busybox ]; then
   echo "ERROR: artifacts/busybox (aarch64 static) is missing."
-  echo "Fetch it first (e.g. from Debian busybox-static arm64 or busybox.net) into artifacts/busybox and chmod +x."
+  echo "Build it first with: tools/build-busybox.sh   (or put any static aarch64 busybox there)"
   exit 1
 fi
 chmod +x artifacts/busybox
