@@ -93,6 +93,7 @@ struct abox {
 	unsigned int period_bytes;
 	u32 dma_format;
 	u32 sw_pos;
+	unsigned int pos_logs;	/* debug: position reads left to log */
 };
 
 extern const struct snd_soc_component_driver abox2100_pcm_component;

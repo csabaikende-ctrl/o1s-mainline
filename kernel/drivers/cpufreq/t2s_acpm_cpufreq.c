@@ -41,7 +41,7 @@
 #define T2S_SETTLE_US	5000
 
 static bool t2s_cpufreq_live_dvfs;
-module_param_named(live_dvfs, t2s_cpufreq_live_dvfs, bool, 0644);
+module_param_named(live_dvfs, t2s_cpufreq_live_dvfs, bool, 0444);
 MODULE_PARM_DESC(live_dvfs, "1=enable synchronous ACPM DVFS (default 0=display-only)");
 
 struct t2s_cluster {
@@ -144,12 +144,24 @@ static int t2s_cpufreq_init(struct cpufreq_policy *policy)
 	if (!cl)
 		return -ENODEV;
 
-	ft = kcalloc(cl->nfreqs + 1, sizeof(*ft), GFP_KERNEL);
-	if (!ft)
-		return -ENOMEM;
-	for (i = 0; i < cl->nfreqs; i++)
-		ft[i].frequency = cl->freqs[i];
-	ft[cl->nfreqs].frequency = CPUFREQ_TABLE_END;
+	if (!t2s_cpufreq_live_dvfs) {
+		/* Display-only: expose just the boot OPP. A governor then has
+		 * nothing to switch to and never calls .target_index, instead
+		 * of failing every request (an unthrottled pr_err storm in the
+		 * cpufreq core under schedutil that stalled the whole system). */
+		ft = kcalloc(2, sizeof(*ft), GFP_KERNEL);
+		if (!ft)
+			return -ENOMEM;
+		ft[0].frequency = cl->cur_khz;
+		ft[1].frequency = CPUFREQ_TABLE_END;
+	} else {
+		ft = kcalloc(cl->nfreqs + 1, sizeof(*ft), GFP_KERNEL);
+		if (!ft)
+			return -ENOMEM;
+		for (i = 0; i < cl->nfreqs; i++)
+			ft[i].frequency = cl->freqs[i];
+		ft[cl->nfreqs].frequency = CPUFREQ_TABLE_END;
+	}
 
 	for (cpu = cl->lo; cpu <= cl->hi; cpu++)
 		if (cpu_possible(cpu))
@@ -158,8 +170,8 @@ static int t2s_cpufreq_init(struct cpufreq_policy *policy)
 	policy->freq_table = ft;
 	policy->driver_data = cl;
 	policy->cpuinfo.transition_latency = 5 * NSEC_PER_MSEC;
-	policy->cpuinfo.min_freq = cl->freqs[0];
-	policy->cpuinfo.max_freq = cl->max_cap_khz;
+	policy->cpuinfo.min_freq = t2s_cpufreq_live_dvfs ? cl->freqs[0] : cl->cur_khz;
+	policy->cpuinfo.max_freq = t2s_cpufreq_live_dvfs ? cl->max_cap_khz : cl->cur_khz;
 
 	pr_info("t2s-cpufreq: init policy cpu%u acpm%u cur=%u cap=%u\n",
 		policy->cpu, cl->acpm_id, cl->cur_khz, cl->max_cap_khz);

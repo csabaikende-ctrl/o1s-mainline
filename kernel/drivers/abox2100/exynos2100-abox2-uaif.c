@@ -193,7 +193,7 @@ static int abox_uaif_trigger(struct snd_pcm_substream *substream, int cmd,
 	u32 en = substream->stream == SNDRV_PCM_STREAM_PLAYBACK ?
 		 ABOX2100_UAIF_CTRL0_SPK_ENABLE : ABOX2100_UAIF_CTRL0_MIC_ENABLE;
 
-	dev_info(abox->dev, "uaif trig enter\n");
+	dev_dbg(abox->dev, "uaif trig enter\n");
 	/* Capture: MIC_ENABLE is set by the delayed-start work in pcm.c
 	 * (after SLIF inputs unmute), not here. */
 	if (dai->id == 6 && cmd != SNDRV_PCM_TRIGGER_STOP &&

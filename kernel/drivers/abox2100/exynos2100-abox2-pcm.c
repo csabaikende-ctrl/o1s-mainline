@@ -30,14 +30,37 @@ static bool direct_rdma = true;
 module_param(direct_rdma, bool, 0644);
 MODULE_PARM_DESC(direct_rdma, "Drive ABOX RDMA directly without Calliope DSP (default)");
 
+/*
+ * Direct-mode playback position source. RDMA STATUS (period index plus
+ * 16-byte count) tracks the DMA at exactly the stream rate and is the
+ * default. The period-timer position only advances once per period; it is
+ * kept as a fallback. (The crackle first blamed on STATUS was PipeWire being
+ * starved by 4 ms tick-rounded timers before CONFIG_HIGH_RES_TIMERS.)
+ */
+static bool pos_from_dma = true;
+module_param(pos_from_dma, bool, 0644);
+MODULE_PARM_DESC(pos_from_dma, "Direct playback: report position from RDMA STATUS (default) instead of the period timer");
+
+static unsigned int pos_log;
+module_param(pos_log, uint, 0644);
+MODULE_PARM_DESC(pos_log, "Log this many playback position reads after each start (debug)");
+
 /* 256 KiB coherent ring; period cap 32 KiB (BUF_OFFSET is bits [15:4],
  * and PulseAudio would otherwise ask for 1 s periods - SalaniLeo). */
 #define ABOX_PCM_BUFFER_SIZE	SZ_256K
 #define ABOX_PCM_PERIOD_MAX	SZ_32K
 
+/*
+ * Direct-mode playback position advances once per period (period timer), so
+ * the device is a BATCH device: userspace must keep at least a period queued.
+ * Without the flag PipeWire kept ~8 ms queued against 21 ms position steps
+ * and underran at every period, restarting the stream ~45 times a second
+ * (audible crackle).
+ */
 static const struct snd_pcm_hardware abox_pcm_hardware = {
 	.info = SNDRV_PCM_INFO_INTERLEAVED | SNDRV_PCM_INFO_BLOCK_TRANSFER |
-		SNDRV_PCM_INFO_MMAP | SNDRV_PCM_INFO_MMAP_VALID,
+		SNDRV_PCM_INFO_MMAP | SNDRV_PCM_INFO_MMAP_VALID |
+		SNDRV_PCM_INFO_BATCH,
 	.formats = SNDRV_PCM_FMTBIT_S32_LE,
 	.rates = SNDRV_PCM_RATE_48000,
 	.rate_min = 48000,
@@ -493,7 +516,7 @@ static int abox_pcm_trigger(struct snd_soc_component *component,
 		ABOX2100_WDMA_BASE(1) : ABOX2100_RDMA_BASE(abox->path->rdma);
 	u32 val;
 
-	dev_info(abox->dev, "trig fn enter\n");
+	dev_dbg(abox->dev, "trig fn enter\n");
 	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE) {
 		switch (cmd) {
 		case SNDRV_PCM_TRIGGER_START:
@@ -532,12 +555,13 @@ static int abox_pcm_trigger(struct snd_soc_component *component,
 		}
 	}
 	if (abox->use_direct_rdma) {
-		dev_info(abox->dev, "trig enter\n");
+		dev_dbg(abox->dev, "trig enter\n");
 		switch (cmd) {
 		case SNDRV_PCM_TRIGGER_START:
 		case SNDRV_PCM_TRIGGER_RESUME:
 		case SNDRV_PCM_TRIGGER_PAUSE_RELEASE:
-			dev_info(abox->dev, "trig wdma enable wr\n");
+			dev_dbg(abox->dev, "trig wdma enable wr\n");
+			abox->pos_logs = pos_log;
 			regmap_update_bits(abox->regmap, rdma + ABOX2100_RDMA_CTRL,
 					   ABOX2100_RDMA_CTRL_ENABLE,
 					   ABOX2100_RDMA_CTRL_ENABLE);
@@ -545,7 +569,7 @@ static int abox_pcm_trigger(struct snd_soc_component *component,
 				u32 rb = 0;
 
 				regmap_read(abox->regmap, rdma + ABOX2100_RDMA_CTRL, &rb);
-				dev_info(abox->dev, "trig ctrl readback=%08x\n", rb);
+				dev_dbg(abox->dev, "trig ctrl readback=%08x\n", rb);
 			}
 			hrtimer_start(&abox->period_timer, abox->period_ns,
 				      HRTIMER_MODE_REL);
@@ -612,7 +636,15 @@ static snd_pcm_uframes_t abox_pcm_pointer(struct snd_soc_component *component,
 	if (abox->use_direct_rdma) {
 		/* v3.1 STATUS: period index + 16-byte units in period */
 		regmap_read(abox->regmap, rdma + ABOX2100_RDMA_STATUS, &status);
-		if (status & ABOX2100_RDMA_STATUS_PROGRESS) {
+		if (abox->pos_logs) {
+			abox->pos_logs--;
+			dev_info(abox->dev, "pos: status %08x sw_pos %u period %u buffer %zu appl %lu hw %lu\n",
+				 status, abox->sw_pos, abox->period_bytes,
+				 snd_pcm_lib_buffer_bytes(substream),
+				 substream->runtime->control->appl_ptr,
+				 substream->runtime->status->hw_ptr);
+		}
+		if (pos_from_dma && (status & ABOX2100_RDMA_STATUS_PROGRESS)) {
 			unsigned int pos;
 
 			pos = FIELD_GET(ABOX2100_RDMA_STATUS_RBUF_OFFSET, status) *

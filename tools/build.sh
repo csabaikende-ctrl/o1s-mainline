@@ -97,7 +97,14 @@ grep -q 'min(asp_wl, 24U)' sound/soc/codecs/cs35l41.c || { echo "FATAL: 0007 cs3
 # 8. Copy custom drivers into linux/
 echo "== Copying custom drivers"
 cp ../kernel/drivers/acpm-pmic/t2s_fmp.c drivers/firmware/t2s_fmp.c
-cp ../firmware/calliope_sram.bin ../firmware/calliope_dram.bin drivers/firmware/
+# The ABOX debug helpers (t2s_aboxfw*, /proc triggers only) embed the audio DSP
+# firmware. It is Samsung's and not shipped: without it, build without them.
+if [ -f ../firmware/calliope_sram.bin ] && [ -f ../firmware/calliope_dram.bin ]; then
+  cp ../firmware/calliope_sram.bin ../firmware/calliope_dram.bin drivers/firmware/
+else
+  echo "   note: firmware/calliope_*.bin not found - building without the ABOX debug helpers (audio itself is unaffected)"
+  sed -i '/^obj-y += t2s_aboxfw2\?\.o$/d' drivers/firmware/Makefile
+fi
 cp ../kernel/drivers/ufs/ufs-e2100-drv.c drivers/ufs/host/ufs-e2100-drv.c
 cp ../kernel/drivers/usb-phy/t2s_usbphy.c drivers/phy/t2s_usbphy.c
 cp ../kernel/drivers/acpm-pmic/t2s_acpm_peek.c drivers/firmware/t2s_acpm_peek.c
