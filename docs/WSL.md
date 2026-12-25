@@ -60,6 +60,26 @@ systemd=true
 
 Then in PowerShell run `wsl --shutdown` and open WSL again.
 
+**First start: make a normal user.** The Arch image logs you in as `root` and
+has no `sudo` installed, so every `sudo ...` command in this guide fails with
+`sudo: command not found`. Run this once as root (pick your own user name;
+`passwd` asks for a new password):
+
+```bash
+pacman -Syu --needed sudo
+useradd -m -G wheel youruser
+passwd youruser
+echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/wheel
+printf '\n[user]\ndefault=youruser\n' >> /etc/wsl.conf
+```
+
+Then run `wsl --terminate archlinux` in PowerShell and open WSL again: you are
+now that user, and `sudo` works. (If you'd rather stay root, leave `sudo` off
+the commands below; they work the same.)
+
+If `pacman` complains about keys or signatures, run
+`pacman-key --init && pacman-key --populate archlinux` as root first.
+
 **Keep the project inside WSL's own disk** (for example `~/o1s-mainline`), not
 under `/mnt/c/...`. Builds on Windows drives are many times slower, and file
 modes and symlinks break there.
