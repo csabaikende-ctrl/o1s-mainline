@@ -38,7 +38,7 @@ mk_tar() {   # mk_tar <image> <name-in-tar> <tar>
   echo "== $3(.md5)"
 }
 
-[ -f "$BASE" ] || fail "missing $BASE (adb pull of the recovery partition)"
+[ -f "$BASE" ] || fail "missing $BASE (a backup of your own recovery partition; set BASE=path/to/recovery.img)"
 [ "$(head -c 8 "$BASE")" = "ANDROID!" ] || fail "$BASE is not an Android boot image"
 
 if [ "${1:-}" = "--restore-tar" ]; then

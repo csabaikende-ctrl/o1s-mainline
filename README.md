@@ -87,12 +87,14 @@ Then:
 ```bash
 tools/build-busybox.sh                                      # static ARM64 busybox (once)
 KERNEL_LLVM=1 STOCK=/path/to/your/boot.img tools/build.sh   # kernel, modules, DTB
-tools/build-recovery.sh                                     # tethered recovery image + Odin tar
-O1S_ROOT=data tools/build-recovery.sh                       # native recovery image
+BASE=/path/to/your/recovery.img tools/build-recovery.sh     # tethered recovery image + Odin tar
+BASE=/path/to/your/recovery.img O1S_ROOT=data tools/build-recovery.sh   # native recovery image
 sudo O1S_USER=user O1S_PIN=<your-pin> tools/build-rootfs.sh # Arch Linux ARM root image
 ```
 
-- `STOCK` is a `boot.img` backup from your own phone.
+- `STOCK` and `BASE` are backups of your own phone's `boot` and `recovery`
+  partitions (default paths: `reference/boot-lineage.img`,
+  `reference/recovery-lineage.img`).
 - `O1S_PIN` is the numeric login password and lock-screen PIN baked into the
   root image (there is no default). Pick your own; for an image to share, use
   `tools/make-release-image.sh`, which removes it again.

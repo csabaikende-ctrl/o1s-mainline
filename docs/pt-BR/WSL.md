@@ -108,7 +108,7 @@ KERNEL_LLVM=1 STOCK=/caminho/para/seu/boot.img tools/build.sh
 tools/build-recovery.sh
 ```
 
-- `tools/build-recovery.sh` precisa de `reference/recovery-lineage.img`, a
+- `tools/build-recovery.sh` precisa de `reference/recovery-lineage.img` (ou `BASE=caminho`), a
   partição recovery do seu próprio aparelho. Puxe-a no Android com o `adb` (o
   adb do Windows pode salvá-la em `C:\`; depois copie para o WSL).
 - `tools/build-rootfs.sh` monta uma imagem raiz ARM64 num chroot. Isso precisa

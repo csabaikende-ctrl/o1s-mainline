@@ -90,12 +90,14 @@ Depois:
 ```bash
 tools/build-busybox.sh                                          # busybox ARM64 estático (uma vez)
 KERNEL_LLVM=1 STOCK=/caminho/para/seu/boot.img tools/build.sh   # kernel, módulos, DTB
-tools/build-recovery.sh                                         # imagem recovery tethered + tar Odin
-O1S_ROOT=data tools/build-recovery.sh                           # imagem recovery nativa
+BASE=/caminho/para/seu/recovery.img tools/build-recovery.sh     # imagem recovery tethered + tar Odin
+BASE=/caminho/para/seu/recovery.img O1S_ROOT=data tools/build-recovery.sh   # imagem recovery nativa
 sudo O1S_USER=user O1S_PIN=<seu-pin> tools/build-rootfs.sh      # imagem raiz Arch Linux ARM
 ```
 
-- `STOCK` é um backup do `boot.img` do seu próprio aparelho.
+- `STOCK` e `BASE` são backups das partições `boot` e `recovery` do seu
+  próprio aparelho (caminhos padrão: `reference/boot-lineage.img`,
+  `reference/recovery-lineage.img`).
 - `O1S_PIN` é a senha numérica de login e o PIN da tela de bloqueio gravados na
   imagem raiz (não existe padrão). Escolha o seu; para uma imagem que vai ser
   compartilhada, use `tools/make-release-image.sh`, que tira a senha de novo.
