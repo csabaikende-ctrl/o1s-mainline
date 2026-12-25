@@ -50,11 +50,14 @@ trap cleanup EXIT INT TERM
 
 echo "== waiting for the phone's USB network (boot it with Volume Up + Power)"
 # The gadget is a cdc_ncm / cdc_ether / rndis USB NIC; pick the first one.
-while [ -z "$IF" ]; do
+find_if() {
   for n in /sys/class/net/*; do
     d=$(basename "$(readlink -f "$n/device/driver" 2>/dev/null)" 2>/dev/null || true)
-    case "$d" in cdc_ncm|cdc_ether|rndis_host) IF=${n##*/}; break;; esac
+    case "$d" in cdc_ncm|cdc_ether|rndis_host) echo "${n##*/}"; return;; esac
   done
+}
+while [ -z "$IF" ]; do
+  IF=$(find_if)
   [ -n "$IF" ] || sleep 1
 done
 echo "== phone network: $IF"
@@ -77,7 +80,27 @@ for i in $(seq 1 60); do
   sleep 1
 done
 [ $held -ge 5 ] || fail "could not keep 10.21.0.1 on $IF (NetworkManager still managing it?)"
-( while sleep 2; do keep_addr; done ) &
+# Watchdog: if the USB link drops (cable, Windows USB power saving, a usbipd
+# re-attach) the NIC disappears and may come back under another name. Follow
+# it and put the address back, so the phone's open NBD connection can resume,
+# and log each drop: a phone that freezes right after "gone" lost its root disk.
+(
+  gone=0
+  while sleep 2; do
+    if [ ! -e "/sys/class/net/$IF" ]; then
+      new=$(find_if)
+      if [ -z "$new" ]; then
+        [ $gone = 1 ] || echo "== $(date +%T) phone USB network gone (USB link dropped)"
+        gone=1; continue
+      fi
+      [ "$new" = "$IF" ] || echo "== $(date +%T) phone network moved: $IF -> $new"
+      IF=$new
+    fi
+    [ $gone = 0 ] || echo "== $(date +%T) phone USB network back on $IF"
+    gone=0
+    keep_addr
+  done
+) &
 KEEP=$!
 
 # ufw (default deny incoming/routed) would drop the phone's NBD connection
