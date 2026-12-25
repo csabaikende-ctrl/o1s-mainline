@@ -142,7 +142,7 @@ ln -sf BCM4375B1.hcd "$FW/brcm/BCM.samsung,o1s.hcd"
 ln -sf BCM4375B1.hcd "$FW/brcm/BCM.hcd"
 # Touchscreen + ABOX DSP.
 install -m644 "$FW_DIR/y792_o1.bin" "$FW/y792_o1.bin"
-for f in calliope_sram.bin calliope_dram.bin; do install -m644 "$FW_DIR/$f" "$FW/$f"; done
+for f in calliope_sram.bin calliope_dram.bin calliope_sram_2.bin calliope_dram_2.bin; do install -m644 "$FW_DIR/$f" "$FW/$f"; done
 
 echo "== Kernel modules"
 if [ -d "$MODROOT/lib/modules" ]; then cp -a "$MODROOT/lib/modules" $R/usr/lib/; else cp -a "$MODROOT/usr/lib/modules" $R/usr/lib/; fi

@@ -12,7 +12,11 @@ them from `FW_DIR` (default:
 | `bcmdhd_sta.bin_b1`, `bcmdhd_clm.blob`, `nvram.txt_CS01_semco_b1` | BCM4375B1 Wi-Fi | `brcm/brcmfmac43752-pcie.samsung,o1s.{bin,clm_blob,txt}` |
 | `bcm4375B1_semco_sem.hcd` | BCM4375B1 Bluetooth | `brcm/BCM4375B1.hcd` (+ `BCM.hcd` links) |
 | `y792_o1.bin` | SLSI touchscreen | `y792_o1.bin` |
-| `calliope_sram.bin`, `calliope_dram.bin` | ABOX audio DSP | same names |
+| `calliope_sram.bin`, `calliope_dram.bin`, `calliope_sram_2.bin`, `calliope_dram_2.bin` | ABOX audio DSP (both cores) | same names |
+
+`tools/build.sh` also builds the four `calliope_*.bin` files into the kernel
+when you copy them into this folder (`firmware/`). Without them the kernel
+builds anyway and the audio driver loads them from the root image instead.
 
 The sensor hub needs Samsung's `lhd` daemon and its Android libraries from the
 stock vendor/system partitions (`lhd`, `linker64`, `lib64/*.so`, `lhd.conf`).

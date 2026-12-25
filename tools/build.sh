@@ -192,6 +192,18 @@ scripts/kconfig/merge_config.sh -m .config \
   ../kernel/config/o1s-phosh.fragment \
   ../kernel/config/o1s-rebootmode.fragment \
   ../kernel/config/o1s-haptics.fragment
+# The fragments build the ABOX DSP firmware into the kernel from ../firmware.
+# It is Samsung's and not shipped: without all four files, leave it out of the
+# kernel; the ABOX module then loads it from the root image's /usr/lib/firmware
+# (tools/build-rootfs.sh installs it from FW_DIR).
+CALLIOPE_OK=1
+for f in calliope_sram.bin calliope_dram.bin calliope_sram_2.bin calliope_dram_2.bin; do
+  [ -s "../firmware/$f" ] || CALLIOPE_OK=0
+done
+if [ "$CALLIOPE_OK" = 0 ]; then
+  echo "   note: firmware/calliope_*.bin incomplete - not building the audio DSP firmware into the kernel"
+  scripts/config --file .config --set-str EXTRA_FIRMWARE ""
+fi
 "${M[@]}" olddefconfig
 
 for k in RUST ANDROID_BINDER_IPC_RUST; do
