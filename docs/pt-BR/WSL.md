@@ -90,7 +90,7 @@ lá.
 Instale as ferramentas de build (Arch):
 
 ```bash
-sudo pacman -S --needed base-devel git clang lld llvm aarch64-linux-gnu-gcc \
+sudo pacman -Syu --needed base-devel git clang lld llvm aarch64-linux-gnu-gcc \
   dtc python bc cpio libarchive qemu-img qemu-user-static \
   qemu-user-static-binfmt e2fsprogs arch-install-scripts
 ```
