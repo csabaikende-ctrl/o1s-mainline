@@ -205,3 +205,22 @@ tools/haptics/test-vibrator.sh
 ```
 
 Scripts that use `sudo` on the phone ask for the same PIN once.
+
+### Add-ons on the phone instead of the PC
+
+`add-denial.sh` and `add-droidloom.sh` normally change the image on the PC
+through ARM emulation, which is slow, and they refuse once a tethered overlay
+exists. With the phone booted, run them on the phone instead. That's native
+ARM, so it's much faster, and the overlay stays:
+
+```bash
+tools/addon-on-phone.sh denial
+```
+```bash
+tools/addon-on-phone.sh droidloom
+```
+
+The phone needs internet, which `tether-root.sh` shares from the PC. Each one
+asks for the phone's PIN once (for `sudo`). Reboot the phone afterwards.
+Droidloom needs about 5 GiB free on the phone's root disk and stops with a
+message if there's less.

@@ -16,6 +16,11 @@
 #
 # Needs root, qemu-user-static binfmt, arch-install-scripts and gpg.
 # Usage: sudo tools/add-denial.sh        (IMG=artifacts/rootfs-o1s.img)
+#
+# LIVE=1: run on the phone itself and change its running root filesystem
+# instead of an image (native ARM, much faster than emulation; on a tethered
+# boot the changes land in the overlay). tools/addon-on-phone.sh does this
+# over SSH. Reboot the phone afterwards to start Denial.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -24,21 +29,26 @@ FPR=AE4108FA5E91E26BE0EE331E0F5B3AD16E023091
 KEY_URL=https://packages.denialwm.org/denial-repo-key.asc
 
 fail() { echo "add-denial: $*" >&2; exit 1; }
-OVL=$ROOT/artifacts/tether-overlay.qcow2
-# The tethered overlay records the phone's changes on top of this image's
-# blocks; changing the image underneath it corrupts what the phone sees.
-[ "$IMG" -ef "$ROOT/artifacts/rootfs-o1s.img" ] && [ -e "$OVL" ] && \
-  fail "$OVL exists: stop tether-root.sh and delete the overlay first (the phone's changes in it, e.g. the SSH key, are lost)"
+LIVE=${LIVE:-0}
 [ "$(id -u)" = 0 ] || fail "run as root (sudo)"
-[ -f "$IMG" ] || fail "missing $IMG (run tools/build-rootfs.sh first)"
-command -v arch-chroot >/dev/null || fail "arch-chroot missing"
 command -v gpg >/dev/null || fail "gpg missing"
-[ -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ] || fail "no qemu-aarch64 binfmt handler"
+if [ "$LIVE" = 1 ]; then
+  [ "$(uname -m)" = aarch64 ] || fail "LIVE=1 runs on the phone, not on the build PC"
+else
+  OVL=$ROOT/artifacts/tether-overlay.qcow2
+  # The tethered overlay records the phone's changes on top of this image's
+  # blocks; changing the image underneath it corrupts what the phone sees.
+  [ "$IMG" -ef "$ROOT/artifacts/rootfs-o1s.img" ] && [ -e "$OVL" ] && \
+    fail "$OVL exists: stop tether-root.sh and delete the overlay first (the phone's changes in it, e.g. the SSH key, are lost), or run it on the phone with tools/addon-on-phone.sh"
+  [ -f "$IMG" ] || fail "missing $IMG (run tools/build-rootfs.sh first)"
+  command -v arch-chroot >/dev/null || fail "arch-chroot missing"
+  [ -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ] || fail "no qemu-aarch64 binfmt handler"
+fi
 
 W=$(mktemp -d /tmp/o1s-denial.XXXXXX)
 MNT=$W/mnt; mkdir -p "$MNT"
 LOOP=""
-cleanup() { set +e; umount -R "$MNT" 2>/dev/null; [ -n "$LOOP" ] && losetup -d "$LOOP"; rm -rf "$W"; }
+cleanup() { set +e; [ "$LIVE" = 1 ] || umount -R "$MNT" 2>/dev/null; [ -n "$LOOP" ] && losetup -d "$LOOP"; rm -rf "$W"; }
 trap cleanup EXIT
 
 echo "== fetching and pinning Denial's release key"
@@ -46,12 +56,18 @@ curl --proto '=https' --tlsv1.2 -fsSL -o "$W/denial-repo-key.asc" "$KEY_URL"
 GOT=$(gpg --batch --show-keys --with-colons "$W/denial-repo-key.asc" | awk -F: '$1=="fpr"{print toupper($10); exit}')
 [ "$GOT" = "$FPR" ] || fail "key fingerprint mismatch: got $GOT, want $FPR"
 
-e2fsck -fy "$IMG" >/dev/null || [ $? -le 1 ] || fail "e2fsck failed on $IMG"
-LOOP=$(losetup --find --show "$IMG")
-mount "$LOOP" "$MNT"
-R=$MNT
-[ -f "$R/usr/bin/phosh-session" ] || fail "$IMG is not the o1s Phosh rootfs"
-ch() { arch-chroot "$R" /bin/bash -euo pipefail -c "$1"; }
+if [ "$LIVE" = 1 ]; then
+  R=""
+  [ -f /usr/bin/phosh-session ] || fail "this system is not the o1s Phosh rootfs"
+  ch() { /bin/bash -euo pipefail -c "$1"; }
+else
+  e2fsck -fy "$IMG" >/dev/null || [ $? -le 1 ] || fail "e2fsck failed on $IMG"
+  LOOP=$(losetup --find --show "$IMG")
+  mount "$LOOP" "$MNT"
+  R=$MNT
+  [ -f "$R/usr/bin/phosh-session" ] || fail "$IMG is not the o1s Phosh rootfs"
+  ch() { arch-chroot "$R" /bin/bash -euo pipefail -c "$1"; }
+fi
 
 install -m644 "$W/denial-repo-key.asc" "$R/root/denial-repo-key.asc"
 ch "pacman-key --add /root/denial-repo-key.asc >/dev/null && pacman-key --lsign-key $FPR >/dev/null && rm /root/denial-repo-key.asc"
@@ -196,9 +212,11 @@ FB
 
 # Pick the shell once, before either starts, without holding tty7
 # (shell-fix/shell-select-payload.sh explains the race it fixes).
-"$(dirname "$0")/shell-fix/shell-select-payload.sh" "$R"
+bash "$(dirname "$0")/shell-fix/shell-select-payload.sh" "${R:-/}"
 ch "systemctl enable denial-o1s.service phosh.service"
 ch "pacman -Scc --noconfirm >/dev/null"
 echo "== done: Denial Mobile on the S21, Phosh in QEMU and as fallback"
 echo "   switch: echo phosh | sudo tee /etc/o1s-shell (or denial / auto), then reboot"
-df -h "$MNT" | tail -1
+df -h "${R:-/}" | tail -1
+[ "$LIVE" = 1 ] && echo "   reboot the phone to start Denial"
+true

@@ -209,3 +209,22 @@ tools/haptics/test-vibrator.sh
 ```
 
 Scripts que usam `sudo` no aparelho pedem o mesmo PIN uma vez.
+
+### Add-ons no aparelho em vez do PC
+
+O `add-denial.sh` e o `add-droidloom.sh` normalmente alteram a imagem no PC
+por emulação ARM, o que é lento, e se recusam a rodar quando já existe um
+overlay tethered. Com o aparelho ligado, rode-os no aparelho. Lá é ARM nativo,
+bem mais rápido, e o overlay continua:
+
+```bash
+tools/addon-on-phone.sh denial
+```
+```bash
+tools/addon-on-phone.sh droidloom
+```
+
+O aparelho precisa de internet, que o `tether-root.sh` compartilha do PC. Cada
+um pede o PIN do aparelho uma vez (para o `sudo`). Reinicie o aparelho depois.
+O Droidloom precisa de cerca de 5 GiB livres no disco raiz do aparelho e para
+com uma mensagem se houver menos.

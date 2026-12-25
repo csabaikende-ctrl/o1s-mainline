@@ -19,6 +19,11 @@
 #
 # Usage: sudo tools/add-droidloom.sh [--no-gapps]
 #   IMG=artifacts/rootfs-o1s.img  GROW_TO=16G
+#
+# LIVE=1: run on the phone itself and install into its running root
+# filesystem instead of an image (native ARM, much faster than emulation; on a
+# tethered boot the changes land in the overlay). tools/addon-on-phone.sh does
+# this over SSH. Nothing is grown in this mode: the disk must already have room.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -28,12 +33,23 @@ GAPPS=1
 [ "${1:-}" = "--no-gapps" ] && GAPPS=0
 
 fail() { echo "add-droidloom: $*" >&2; exit 1; }
+LIVE=${LIVE:-0}
+[ "$(id -u)" = 0 ] || fail "run as root (sudo)"
+if [ "$LIVE" = 1 ]; then
+  [ "$(uname -m)" = aarch64 ] || fail "LIVE=1 runs on the phone, not on the build PC"
+  [ -e /etc/arch-release ] || fail "this system does not look like the o1s rootfs"
+  # ~2.5 GiB runtime + image, ~0.5 GiB GApps, plus pacman's download cache.
+  NEED=$(( GAPPS ? 5 : 4 ))
+  FREE=$(df -BG --output=avail / | tail -1 | tr -dc 0-9)
+  [ "$FREE" -ge "$NEED" ] || fail "only ${FREE} GiB free on /, need about ${NEED} GiB: grow the root disk first (docs/WSL.md, tools/grow-image.sh)"
+  [ "$FREE" -ge 20 ] || echo "add-droidloom: note: ${FREE} GiB free; Android app data wants about 20 GiB more over time"
+  MNT=""
+else
 OVL=$ROOT/artifacts/tether-overlay.qcow2
 # The tethered overlay records the phone's changes on top of this image's
 # blocks; changing the image underneath it corrupts what the phone sees.
 [ "$IMG" -ef "$ROOT/artifacts/rootfs-o1s.img" ] && [ -e "$OVL" ] && \
-  fail "$OVL exists: stop tether-root.sh and delete the overlay first (the phone's changes in it, e.g. the SSH key, are lost)"
-[ "$(id -u)" = 0 ] || fail "run as root (sudo)"
+  fail "$OVL exists: stop tether-root.sh and delete the overlay first (the phone's changes in it, e.g. the SSH key, are lost), or run it on the phone with tools/addon-on-phone.sh"
 [ -f "$IMG" ] || fail "missing $IMG (run tools/build-rootfs.sh first)"
 command -v arch-chroot >/dev/null || fail "arch-chroot missing"
 [ -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ] || fail "no qemu-aarch64 binfmt handler"
@@ -53,11 +69,12 @@ cleanup() { set +e; umount -R "$MNT" 2>/dev/null; losetup -d "$LOOP"; rmdir "$MN
 trap cleanup EXIT
 mount "$LOOP" "$MNT"
 [ -e "$MNT/etc/arch-release" ] || fail "$IMG does not look like the o1s rootfs"
+fi
 
 # Refresh the kernel modules from the latest tools/build.sh run (the Rust
 # Binder kernel), so the image matches the boot image that gets flashed.
 MODROOT=${MODROOT:-$ROOT/artifacts/modroot}
-if [ -d "$MODROOT/lib/modules" ]; then
+if [ "$LIVE" != 1 ] && [ -d "$MODROOT/lib/modules" ]; then
   echo "== refreshing kernel modules from $MODROOT"
   rm -rf "$MNT"/usr/lib/modules/*+
   cp -a "$MODROOT"/lib/modules/. "$MNT/usr/lib/modules/"
@@ -80,10 +97,12 @@ fi
 PKGS="droidloom-runtime droidloom-image"
 [ "$GAPPS" = 1 ] && PKGS="$PKGS droidloom-gapps"
 echo "== installing $PKGS"
-arch-chroot "$MNT" /bin/bash -euo pipefail -c "pacman -Syu --noconfirm --needed $PKGS && pacman -Scc --noconfirm >/dev/null"
+INST="pacman -Syu --noconfirm --needed $PKGS && pacman -Scc --noconfirm >/dev/null"
+if [ "$LIVE" = 1 ]; then /bin/bash -euo pipefail -c "$INST"
+else arch-chroot "$MNT" /bin/bash -euo pipefail -c "$INST"; fi
 
 # Start the runtime with the user session on the phone (first start still
 # needs the user's `droidloomctl start` for the polkit prompt).
 U=$(awk -F: '$3==1000{print $1}' "$MNT/etc/passwd")
 echo "== installed for user ${U:-?}. On the phone, in Console: droidloomctl start"
-df -h "$MNT" | tail -1
+df -h "${MNT:-/}" | tail -1
