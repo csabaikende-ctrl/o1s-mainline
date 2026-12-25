@@ -2,10 +2,11 @@
 # build-rootfs.sh - build a complete Arch Linux ARM + Phosh root filesystem
 # image for the Galaxy S21 (o1s) on an x86_64 host.
 #
-# Output: artifacts/rootfs-o1s.img (ext4, label o1s-root), meant to be written
-# to the userdata partition (/dev/sda34, PIT name USERDATA). Writing it ERASES
-# Android's userdata. The initramfs boots it natively (rootfs.sh.in, path 1),
-# and the filesystem grows to the whole partition on first boot.
+# Output: artifacts/rootfs-o1s.img (ext4, label o1s-root). It is not flashed:
+# tools/tether-root.sh serves it to the phone over USB (tethered boot), and
+# tools/merge-native-image.sh turns it into the native /data/o1s-linux image
+# that the helper app installs. Denial, Droidloom and the G78 Mesa are added
+# afterwards with tools/add-denial.sh, add-droidloom.sh and add-mesa-g78.sh.
 #
 # Needs root (loop mount + chroot) and qemu-user-static with binfmt for
 # aarch64 (Arch: qemu-user-static qemu-user-static-binfmt arch-install-scripts).
