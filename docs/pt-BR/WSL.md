@@ -131,6 +131,11 @@ repassado a ele com o usbipd-win.
    winget install usbipd
    ```
 
+   Depois **feche o PowerShell e abra um novo**: uma janela que já estava aberta
+   não enxerga o novo comando `usbipd` ("não é reconhecido"). Se ainda não for
+   encontrado, chame pelo caminho completo:
+   `& "C:\Program Files\usbipd-win\usbipd.exe" list`
+
 2. No WSL, instale as ferramentas do tether:
 
    ```bash

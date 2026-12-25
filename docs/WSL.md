@@ -128,6 +128,11 @@ with usbipd-win.
    winget install usbipd
    ```
 
+   Then **close PowerShell and open a new one**: a window that was already open
+   doesn't see the new `usbipd` command ("not recognized"). If it still isn't
+   found, call it by its full path:
+   `& "C:\Program Files\usbipd-win\usbipd.exe" list`
+
 2. In WSL, install the tether tools:
 
    ```bash
