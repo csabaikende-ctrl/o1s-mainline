@@ -1,5 +1,12 @@
 # Upstream t2s implementations
 
+> **Note (2026-12-25):** this catalogue was written for the 7.3 port. Since then
+> the port moved to Linux 7.4 with the recovery-slot boot. It adapted the audio
+> (AP-direct speakers), DVFS v4 with `schedutil`, GPU devfreq, the scanout list
+> queue, the NXP NFC driver and the QCH clock fixes from this list, and added the sensor hub,
+> PanVK and the vibrator on its own. The TEE/fingerprint findings in 3.14 still
+> apply. For the current state see [`STATUS.md`](STATUS.md).
+
 Analysis of [`t2s-mainline-linux`](https://github.com/jimmycarles9991-glitch/t2s-mainline-linux),
 the Galaxy S21+ (`SM-G996B`, Exynos 2100) project this fork is derived from:
 what each implementation is, how it is implemented, its caveats, and what can be

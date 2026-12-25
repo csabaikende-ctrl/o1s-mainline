@@ -1,91 +1,157 @@
 <h1 align="center">o1s-mainline</h1>
 
 <p align="center">
-  Porte do Linux mainline (7.3-rc5) para o Samsung Galaxy S21 (SM-G991B, Exynos 2100, codinome <code>o1s</code>), rodando Arch Linux ARM e GNOME nativamente no armazenamento UFS.
+  Linux mainline <b>7.4</b> para o Samsung Galaxy S21 (SM-G991B, Exynos 2100, codinome <code>o1s</code>): Arch Linux ARM com o shell Denial Mobile, ao lado do Android.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Leandro-74/o1s-mainline">English</a> | <a href="README.pt-BR.md">Português</a>
+  <a href="README.md">English</a> | <a href="README.pt-BR.md">Português</a>
 </p>
 
-> ⚠️ Bring-up experimental de hardware. Grave apenas a partição `boot`. Nunca escreva em `sboot`, `pit`, `modem`, `efs`, `sec_efs` ou `cpefs`.
+<p align="center">
+  <img src="docs/screenshots/helper-03-home-ready.png" width="220" alt="App S21 Linux Helper">
+  &nbsp;
+  <img src="docs/screenshots/linux-01-phoc-starting-qemu.png" width="220" alt="Linux iniciando">
+</p>
+
+> ⚠️ **Experimental.** Grave somente a partição **recovery** (e, na instalação
+> nativa, arquivos dentro do `/data` do Android). Nunca escreva em `sboot`,
+> `pit`, `modem`, `efs`, `sec_efs` ou `cpefs`. Grave com o
+> [Brokkr](https://github.com/Gabriel2392/brokkr-flash), **somente no slot AP**.
+
+A documentação em `docs/` está em inglês.
 
 ## Sobre
 
-Este projeto leva Linux mainline bare-metal ao Samsung Galaxy S21 (`SM-G991B`, `o1s`) para que o aparelho funcione como desktop portátil ou servidor Linux. Ele é derivado do [t2s-mainline-linux](https://github.com/jimmycarles9991-glitch/t2s-mainline-linux) para o Galaxy S21+ (`SM-G996B`) e adapta a árvore de dispositivos, os reguladores de energia e as ferramentas de compilação para o `o1s`.
+O Linux fica no slot **recovery** do aparelho. O Android continua no `boot`,
+intocado. Ligar normalmente inicia o Android, e **Volume Up + Power** inicia o
+Linux. O sistema de arquivos raiz vem do PC pelo USB (**tethered**, nada muda
+no aparelho) ou de um arquivo de imagem no `/data` do Android (**nativo**, sem
+PC).
 
-## Recursos
+Este repositório tem os patches do kernel, a árvore de dispositivos, o build da
+imagem raiz, as ferramentas e o app Android **S21 Linux Helper**, que instala e
+inicia o Linux pelo próprio aparelho. Ele parte do
+[Leandro-74/o1s-mainline](https://github.com/Leandro-74/o1s-mainline), que
+deriva do [t2s-mainline-linux](https://github.com/jimmycarles9991-glitch/t2s-mainline-linux)
+(Galaxy S21+).
 
-- Iniciar Linux mainline `7.3-rc5` nativamente via stub AArch64 empacotado na partição `boot`
-- Rodar gráficos Wayland acelerados por GPU na Mali-G78 usando Panfrost e Mesa
-- Usar o armazenamento interno UFS 3.1 nativamente (`/dev/sda34`) sem camada Android
-- Enviar vídeo para monitores externos via USB-C DisplayPort Alt Mode
-- Conectar por Wi-Fi (BCM4375B1 PCIe), Bluetooth (BCM4375B1 UART), USB-C OTG host e USB Ethernet/SSH
-- Monitorar bateria, carregamento USB-PD, zonas térmicas, brilho de tela (`s6e3fab-bl`), botões e lanterna LED traseira
+## O que funciona
 
-## Requisitos
+| Funciona | Observações |
+| --- | --- |
+| Tela (120 Hz), toque, GPU (Mali-G78, OpenGL ES 3.1) | Panfrost com Mesa corrigido para a G78 |
+| Vulkan (experimental) | PanVK para Bifrost v9, por app: `panvk-run <app>` |
+| Wi-Fi, Bluetooth | Endereço Bluetooth próprio de cada aparelho, a partir do número de série |
+| Alto-falantes | |
+| Rotação automática, brilho automático, proximidade | Driver do sensor hub da Samsung (SSP/BBD) e o runtime `lhd` original |
+| Bateria, carregamento, limitação térmica | |
+| Shell Denial Mobile, Phosh como alternativa | |
+| Apps Android e Google Play | Droidloom |
+| Steam (cliente nativo ARM64) | O Big Picture funciona |
+| Área de trabalho remota | wayvnc pelo USB ou Tailscale |
+| Reiniciar para o Android / modo download | Nó `reboot-mode` na DT |
 
-- Samsung Galaxy S21 (`SM-G991B`, Exynos 2100) com bootloader desbloqueado
-- Host de compilação Arch Linux `x86_64` com `aarch64-linux-gnu-gcc`, `clang`, `lld`, `dtc`, `bc`, `bison`, `flex`, `openssl`, `pahole`, `xz`, `python3`, `adb` e `heimdall`
-- Backup limpo de uma imagem `boot.img` do seu próprio aparelho
-- Firmwares proprietários de Wi-Fi, Bluetooth e touchscreen extraídos do seu próprio aparelho (veja [`firmware/README.md`](firmware/README.md))
+**Escrito, mas ainda não testado no aparelho:**
+- vibração: háptico MAX77705 pelo PWM do Exynos, veja [`docs/VIBRATOR.md`](docs/VIBRATOR.md)
+- digital: os drivers qbt2000 e TEEGRIS `tzdev` compilam, mas nada é instalado. O projeto t2s descobriu que o firmware EL3 bloqueia a digital no mesmo chip, então é improvável que funcione; veja [`docs/FINGERPRINT-NOTES.md`](docs/FINGERPRINT-NOTES.md)
 
-## Instalação
+**Ainda não:** microfone, câmeras, modem (chamadas, SMS, dados móveis).
+
+## Início rápido (tethered, sem mudar o Android)
+
+1. Grave `artifacts/odin/o1s-recovery-tethered.tar.md5` com o Brokkr, somente no slot AP.
+2. No PC, deixe isto rodando:
+   ```bash
+   sudo tools/tether-root.sh
+   ```
+3. Desligue o aparelho e segure **Volume Up + Power**.
+
+O guia completo cobre a instalação nativa, o app helper, a volta ao original e
+o compartilhamento de imagens: [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md).
+
+**No Windows:** a gravação funciona com a versão Windows do Brokkr, e a
+instalação nativa não precisa de PC depois. Os scripts de build e de tether
+precisam de Linux; eles podem rodar no WSL2, veja [`docs/WSL.md`](docs/WSL.md)
+(ainda não testado).
+
+## Compilando
 
 ```bash
-git clone https://github.com/Leandro-74/o1s-mainline.git
+git clone https://github.com/csabaikende-ctrl/o1s-mainline.git
 cd o1s-mainline
-git clone --depth 1 --revision e767a4ea70a3992c37ed604157d32f0dfbf9b1e3 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git linux
+git clone https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git linux
+cd linux && git checkout v7.4
+git am --keep-cr ../kernel/patches/o1s-7.4-tree/000*.patch
+git apply ../kernel/patches/o1s-7.4-tree/9999-o1s-working-tree.patch
+cd ..
 ```
 
-Coloque um binário estático `aarch64` do `busybox` em `artifacts/busybox` e os firmwares do seu aparelho em `firmware/`, conforme descrito em [`firmware/README.md`](firmware/README.md).
-
-## Uso
-
-Compile a imagem do kernel (`Image`), a árvore de dispositivos (`exynos2100-o1s.dtb`) e a imagem de boot:
+Depois:
 
 ```bash
-STOCK=/caminho/para/boot-stock.img ./tools/build.sh
+KERNEL_LLVM=1 STOCK=/caminho/para/seu/boot.img tools/build.sh   # kernel, módulos, DTB
+tools/build-recovery.sh                                         # imagem recovery tethered + tar Odin
+O1S_ROOT=data tools/build-recovery.sh                           # imagem recovery nativa
+sudo tools/build-rootfs.sh                                      # imagem raiz Arch Linux ARM
 ```
 
-Grave apenas a partição `boot` no Modo Download:
+- `STOCK` é um backup do `boot.img` do seu próprio aparelho.
+- Os firmwares (Wi-Fi, Bluetooth, toque, DSP de áudio, sensor hub) precisam vir
+  do seu próprio aparelho ou ROM. Nenhum é distribuído: veja
+  [`firmware/README.md`](firmware/README.md).
+- Os patches do kernel são explicados em
+  [`kernel/patches/o1s-7.4-tree/README.md`](kernel/patches/o1s-7.4-tree/README.md).
 
-```bash
-sudo heimdall flash --BOOT artifacts/boot-o1s-mainline.img
-```
+## S21 Linux Helper e a ROM
 
-### Primeiro uso
+O app helper (`helper-app/`) instala o Linux em `/data/o1s-linux`, deixa você
+escolher o tamanho, grava ou restaura o kernel do recovery e inicia o Linux
+rapidamente. Ele funciona de três formas:
+- por um serviço da ROM (Miku-Picked UI com o helper embutido)
+- com root
+- ou avisa que não consegue nenhuma das duas
 
-1. Ligue o aparelho conectado via USB ao computador host.
-2. Configure a interface USB Ethernet no host com `10.21.0.1/24` e NAT.
-3. Envie `ArchLinuxARM-aarch64-latest.tar.gz` para `10.21.0.2:2324` para um boot seguro em `tmpfs`, ou formate `/dev/sda34` em `ext4` com um rootfs Arch Linux ARM para boot nativo persistente.
-4. Conecte via `ssh root@10.21.0.2`.
+As mudanças da ROM estão nos branches `picked-16` das árvores de dispositivo
+o1s e universal2100-common: veja [`docs/ROM.md`](docs/ROM.md). A instalação
+nativa precisa de uma ROM compilada com `EXYNOS2100_METADATA_ENCRYPTION=false`.
 
 ## Estrutura do projeto
 
 ```text
 o1s-mainline/
-├── bootloader/       # Stub de boot AArch64 e empacotador de imagem Android boot
-├── docs/             # Documentação do projeto (comece em docs/INDEX.md)
-├── firmware/         # Instruções para firmwares extraídos do aparelho (sem blobs)
-├── kernel/           # Patches Exynos 2100, fragmentos de config, drivers e DTS o1s
-├── mesa/             # Script de patch Panfrost Mali-G78
-├── rootfs/           # PID 1 do initramfs e script de montagem do rootfs
-├── tools/            # Scripts de build e flash
-├── CHANGELOG.md
-├── LICENSE
-├── README.md
-└── README.pt-BR.md
+├── bootloader/   # stub de boot e empacotador de imagem Android boot
+├── docs/         # guia do usuário, status, notas de hardware, capturas de tela, vídeo
+├── firmware/     # como extrair firmwares do seu próprio aparelho (sem blobs)
+├── helper-app/   # app S21 Linux Helper e seu serviço com root
+├── kernel/       # fragmentos de config, drivers, DTS do o1s, patches para o Linux 7.4
+├── mesa/         # script de patch Panfrost para a Mali-G78
+├── rootfs/       # initramfs e arquivos da imagem raiz
+└── tools/        # scripts de build, gravação, tether, instalação e testes
 ```
 
-## Como funciona
+## Documentação (em inglês)
 
-O S-Boot da Samsung inicializa a DRAM e o painel AMOLED `s6e3fab` e carrega a partição `boot`. O payload `bootloader/stub.bin` desmascara o trigger de hardware do DECON e transfere a execução para o kernel mainline `aarch64` com `exynos2100-o1s.dtb`. Veja [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) e [`docs/STATUS.md`](docs/STATUS.md) para detalhes de hardware e status atual do porte.
+- [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md): boot, instalação tethered e
+  nativa, uso diário, volta ao original
+- [`docs/WSL.md`](docs/WSL.md): usando as ferramentas no Windows
+- [`docs/STATUS.md`](docs/STATUS.md): status de cada subsistema
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): fluxo de boot, layout do kernel e da DTS
+- [`docs/PITFALLS.md`](docs/PITFALLS.md): armadilhas do bring-up e suas soluções
+- [`docs/INDEX.md`](docs/INDEX.md): todo o resto
 
-## Contribuindo
+## Créditos
 
-Encontrou um bug ou tem uma ideia? Abra uma [issue](https://github.com/Leandro-74/o1s-mainline/issues) ou envie um pull request.
+- [Leandro-74/o1s-mainline](https://github.com/Leandro-74/o1s-mainline) e
+  [t2s-mainline-linux](https://github.com/jimmycarles9991-glitch/t2s-mainline-linux):
+  o porte em que este se baseia
+- Kernel open source da Samsung (pelas árvores Exynos 2100 do LineageOS /
+  Miku-Picked UI): drivers do sensor hub, da digital e do TEEGRIS
+- [exy2100](https://github.com/exy2100) e Macktherealonereally: árvores de
+  dispositivo e fontes do Exynos 2100
+- [Denial Mobile](https://github.com/denialwm/denial), Droidloom, Mesa
+  (Panfrost/PanVK) e [Brokkr](https://github.com/Gabriel2392/brokkr-flash)
 
 ## Licença
 
-Este projeto está licenciado sob a licença GPL-2.0. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
+GPL-2.0. Veja [LICENSE](LICENSE).

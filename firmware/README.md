@@ -1,12 +1,23 @@
 # Firmware (SM-G991B / o1s)
 
-No proprietary blobs are shipped in this repository. Extract the following files
-from your own SM-G991B (`/vendor/firmware/`) and place them locally:
+No proprietary blobs are shipped in this repository. They come from your own
+phone or your own copy of the stock vendor files. `tools/build-rootfs.sh` reads
+them from `FW_DIR` (default:
+`../sources/proprietary_vendor_samsung_o1s/proprietary/vendor/firmware`).
 
-| File(s) | Needed for | Destination on device |
+| Stock file(s) (`/vendor/firmware/`) | Needed for | Installed as (`/usr/lib/firmware/`) |
 | --- | --- | --- |
-| `firmware/brcm/bcmdhd_sta.bin_b1`, `bcmdhd_clm.blob`, `nvram.txt_*` | BCM4375B1 Wi-Fi | `/lib/firmware/brcm/` |
-| `firmware/brcm/bcm4375B1_semco_sem.hcd`, `bcm4375B1_murata.hcd` | BCM4375B1 Bluetooth | `/lib/firmware/brcm/` |
-| `firmware/tsp/y792_o1.bin` | SLSI Touchscreen (`y792_o1.bin`) | `/lib/firmware/` |
+| `bcmdhd_sta.bin_b1`, `bcmdhd_clm.blob`, `nvram.txt_CS01_semco_b1` | BCM4375B1 Wi-Fi | `brcm/brcmfmac43752-pcie.samsung,o1s.{bin,clm_blob,txt}` |
+| `bcm4375B1_semco_sem.hcd` | BCM4375B1 Bluetooth | `brcm/BCM4375B1.hcd` (+ `BCM.hcd` links) |
+| `y792_o1.bin` | SLSI touchscreen | `y792_o1.bin` |
+| `calliope_sram.bin`, `calliope_dram.bin` | ABOX audio DSP | same names |
 
-Do not commit any firmware binaries or NVRAM files (they are excluded by `.gitignore`).
+The sensor hub needs Samsung's `lhd` daemon and its Android libraries from the
+stock vendor/system partitions (`lhd`, `linker64`, `lib64/*.so`, `lhd.conf`).
+They're collected into `artifacts/android-lhd-root/` and installed to
+`/opt/lhd-root` by `tools/sensorhub/install-sensorhub.sh`. The hub firmware
+patch built into the kernel driver must match that `lhd` (CRC 220, length
+387535).
+
+Do not commit any firmware binaries, NVRAM files or Android libraries.
+`.gitignore` excludes the firmware file types and the whole `artifacts/` folder.

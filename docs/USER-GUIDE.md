@@ -43,7 +43,7 @@ Linux's root filesystem comes from one of two places:
 | Steam (native ARM64 client) | Big Picture works; most Windows games won't (Vulkan is experimental) |
 | Remote desktop | wayvnc, over USB or Tailscale |
 
-Not yet: cameras, modem (calls/SMS/mobile data), fingerprint. The vibrator is written but untested, see `VIBRATOR.md`.
+Not yet: microphone, cameras, modem (calls/SMS/mobile data), fingerprint. The vibrator is written but untested, see `VIBRATOR.md`.
 
 ## Tethered use (no changes to Android)
 
@@ -54,6 +54,9 @@ Not yet: cameras, modem (calls/SMS/mobile data), fingerprint. The vibrator is wr
 4. SSH: `ssh -i ~/.ssh/o1s_phone user@10.21.0.2`.
 5. To stop: power the phone off (or use **Reboot to Android**), then press
    Ctrl-C in the tether terminal.
+
+On Windows the tether script runs inside WSL2 with usbipd-win: see
+[`WSL.md`](WSL.md).
 
 ## Native install (Linux on the phone, no PC)
 
@@ -120,9 +123,13 @@ parts; check whether you may redistribute them before publishing.
 - Front camera bring-up: `tools/camera/run-cam-probe.sh` (read-only first).
 - Native boot: never tested on the phone yet.
 - G78 Mesa with the llvmpipe fallback: rerun `tools/mesa-g78-x11.sh`.
-- Boot shell race fix on an existing install: `tools/shell-fix/install-shell-fix.sh`.
-- Sensor hub module with the reset and power fixes: `tools/sensorhub/install-sensorhub.sh`
-  (reboot afterwards; the loaded driver is never unloaded).
-- Vibrator: flash the rebuilt tethered recovery, start `tools/tether-root.sh` (it syncs
-  the new module), then run `tools/haptics/test-vibrator.sh`. See `VIBRATOR.md`.
-- Fingerprint: kernel drivers build (qbt2000, tzdev), nothing installed yet; see `FINGERPRINT-NOTES.md`.
+- Boot shell race fix and the sensor hub module with the reset and power fixes: already
+  in the tether overlay and the native image (installed through QEMU on 2026-12-24). On
+  any other existing install run `tools/shell-fix/install-shell-fix.sh` and
+  `tools/sensorhub/install-sensorhub.sh`, then reboot (the loaded hub driver is never
+  unloaded).
+- Vibrator: flash the newest tethered recovery (it has the PWM clock fix), start
+  `tools/tether-root.sh`, then run `tools/haptics/test-vibrator.sh`. See `VIBRATOR.md`.
+- Fingerprint: kernel drivers build (qbt2000, tzdev), nothing installed. The t2s project
+  found it blocked by EL3 firmware on the same chip; see `FINGERPRINT-NOTES.md`.
+- Microphone: not working yet (capture starves, parked upstream too).

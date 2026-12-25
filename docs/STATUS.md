@@ -1,21 +1,57 @@
 # Project Status
 
-## Current State
-Mainline Linux `7.3.0-rc5+` boots natively on Samsung Galaxy S21 (`SM-G991B`, `o1s`) directly from UFS (`/dev/sda34`, `104 GiB` `ext4`) into **Arch Linux ARM + GNOME 51.2 (GDM)** with SSH over USB (`10.21.0.2`).
+## Current State (2026-12-25)
+Mainline Linux `7.4.0-o1s4+` boots on the Samsung Galaxy S21 (`SM-G991B`, `o1s`) from the
+RECOVERY partition (Volume Up + Power), so Android stays on `BOOT` and keeps working. The root
+filesystem is either served by the PC over USB (tethered, `tools/tether-root.sh`) or a loop image
+on Android's userdata (native, installed by the S21 Linux Helper app). The phone runs Arch Linux
+ARM with the Denial Mobile shell.
 
-### Hardware Verification (`o1s` / SM-G991B)
-- **Working:**
-  - 8 CPUs (4× Cortex-A55, 3× Cortex-A78, 1× Cortex-X1) and ~5.6 GiB usable RAM
-  - Native UFS 3.1 storage (`/dev/sda34` mounted as `/` `ext4`)
-  - Display scanout (`exynos2100-scanout`: `card2-DSI-1` + `card2-DP-1`) and backlight (`s6e3fab-bl`)
-  - Mali-G78 GPU kernel driver (`panfrost 1.6.0`, `/dev/dri/renderD128`); stock Mesa 26.3.1 reports `Mali-G78 MC14 (Panfrost)` (GL 3.1 / GLES 3.1), so no custom Mesa build is needed
-  - Multi-touch (`slsi_ts` at `4-0048`, `sec_touchscreen` `event5`, powered by S2MPS23 LDO27 `1.8V` and S2MPS24 LDO21 `3.0V`)
-  - Wi-Fi (`wlp1s0`, BCM4375B1 PCIe Gen1 x1, firmware `18.41.117`) and Bluetooth (`hci0`, BCM4375B1 UART, SEMCO patch) via `o1s-wireless-rebind.service`
-  - Battery, USB-PD charging, and MUIC (`max170xx_battery`, `max77705-charger`, `t2s-max77705-muic`)
-  - Rear LED torch (`s2mpb02`), power key (`s2mps23`), volume keys (`gpio-keys-polled`), ACPM thermal zones, USB CDC Ethernet + ACM serial
-- **Desktop:** GNOME 51.2 + GDM + NetworkManager (`usb0` kept unmanaged) + BlueZ + PipeWire installed and active; headless by default (issue #8) — GDM starts only when an external DP monitor is attached.
+### Tested on the phone
+- Display at 120 Hz, touch, backlight
+- GPU: Panfrost on the Mali-G78 with the G78-patched Mesa (OpenGL ES 3.1); X11 apps use it too
+  after the Mesa X11 rebuild
+- Vulkan (experimental): PanVK for Bifrost v9, per app with `panvk-run`
+- Wi-Fi and Bluetooth (per-phone Bluetooth address from the serial number)
+- Speakers (both amps)
+- Sensor hub: auto-rotate, auto-brightness, proximity
+- Battery, charging, thermal throttling (`o1s-thermald`)
+- Android apps and Google Play (Droidloom), Steam (native ARM64 client, Big Picture)
+- Remote access: SSH, wayvnc over USB or Tailscale
+- Reboot to Android and to download mode (`reboot-mode` DT node)
 
-## Verification Records
+### Built, not yet tested on the phone
+- Vibrator: MAX77705 haptic over the Exynos PWM, with the PERIC0 PWM clock gate turned on at
+  boot (`docs/VIBRATOR.md`)
+- Native install end to end on a ROM without metadata encryption (tested in an emulator and
+  QEMU only, see `docs/USER-GUIDE.md`)
+- Charging limit and camera probe scripts in `tools/charging/` and `tools/camera/`
+- Fingerprint kernel side (qbt2000 and TEEGRIS `tzdev` build only; see Blockers)
+
+### Not working yet
+- Microphone (parked upstream too: capture starves with `ERROR_OF_MIC`)
+- Cameras
+- Modem: calls, SMS, mobile data
+
+## Blockers
+- Stock Samsung EL2 hypervisor reserves ~1.42 GiB of RAM (`el2_earlymem`) and prevents KVM.
+- Fingerprint: on the same chip, the t2s project found file-based TEEGRIS TAs rejected by the
+  EL3 ACSD check and the fingerprint SPI bus guarded by the TZASC (`docs/FINGERPRINT-NOTES.md`).
+- The native install needs a Miku-Picked UI build with `EXYNOS2100_METADATA_ENCRYPTION=false`
+  (`docs/ROM.md`); switching between encrypted and unencrypted builds wipes data.
+
+## Next Steps
+- Flash the newest tethered recovery and run `tools/haptics/test-vibrator.sh`.
+- Rerun the Mesa X11 build on the phone (`tools/mesa-g78-x11.sh`), then remerge the native image.
+- Pull the stock TEE files read-only when the phone is in Android
+  (`tools/fingerprint/pull-stock-tee.sh`), for research only.
+- Build the release image (`tools/make-release-image.sh`) once everything above is done.
+
+## History
+The sections below are the records of the earlier 7.3 port that booted from `BOOT` with GNOME.
+They are kept for reference and are out of date.
+
+### Verification records (7.3 port)
 | System | Commit | Checks Run | Result |
 | --- | --- | --- | --- |
 | Arch Linux (`x86_64`) host | `265474a` | `bash -n tools/build.sh`, `python3 -m py_compile bootloader/pack.py`, kernel `Image`, `exynos2100-o1s.dtb`, `boot-o1s-mainline.img` | Pass |
@@ -28,12 +64,12 @@ Mainline Linux `7.3.0-rc5+` boots natively on Samsung Galaxy S21 (`SM-G991B`, `o
 | Arch Linux (`x86_64`) via WSL (`beta` branch) | `27a703e` (pre-merge review fixes) | Same full harness after review fixes (fw-hook gate, ramoops move, QCH `late_initcall`+SYSPOWER check, SLOG PA, vts-slif NULL check, CRLF BBD restore, pushroot/gpu-profile fixes); `Image` sha256 `79435522…` | Pass (compile only; dummy stock/firmware placeholders) |
 | Arch Linux (`x86_64`) via WSL (`beta` branch) | `7a66259` (final pre-merge) | Same full harness after stub pstore relocation fix (ramoops `0x9a000000`) and round-3 clean review; `Image` sha256 `19beabc2…`, DTB unchanged `456474d5…` | Pass (compile only; dummy stock/firmware placeholders) |
 
-## Next Steps
+### Next steps at the time
 - Validate the `beta` branch on device (handset currently unavailable): rebuild on the Arch host with the real stock boot image and firmware blobs, flash `boot` only, then run each acceptance list — #10 poweroff with/without VBUS, #5 strobe/fdinfo/devfreq-under-load/ZRAM + hub retest (#3), #6 display-only first boot then fixed/`schedutil` soak before flipping `live_dvfs=1`, #11 both amps (verify `abox_rmem` bank against stock DTB before flashing), #12 clean DEV_UP + real tag read, #7 fresh-install Wi-Fi/BT + installer convergence. Then merge `beta` into `main` and close #5/#6/#7/#10/#11/#12.
 - Verify headless mode with a physical DP/HDMI monitor attached (#8): GNOME must come up on the external display with the phone panel dark; DP-out on `o1s` is not yet hardware-confirmed. Also increase the watcher GDM retry backoff: the forced-DP simulation crash-looped mutter (no sink on the other end) and wedged D-Bus jobs for minutes.
 - Optional follow-ups not yet implemented: MUIC fixed-PDO fast-charge port (`UPSTREAM.md` 3.15), building `nvtop` from patch (Phase 5), bundling built `.ko`/polld into tarball provisioning instead of the `pushroot` copy step (#7 polish).
 
-## Blockers
+### Blockers at the time
 - Stock Samsung EL2 hypervisor reserves ~1.42 GiB RAM (`el2_earlymem`) and prevents KVM (containers via namespaces/cgroups work).
 - Onboard ABOX speakers: AP-direct stack ported on `beta` (#11, compile-verified only); on-device validation pending, and the `abox_rmem` low-bank change must be checked against the stock live DTB before flashing. The onboard mic remains parked upstream. Bluetooth A2DP and USB audio work meanwhile.
 - CPU DVFS: v4 synchronous `schedutil` ported on `beta` (#6) but ships display-only (`live_dvfs=0`) until the on-device soak validates thermals; flipping to `live_dvfs=1` is a post-validation commit. No thermal trips are wired to cpufreq/devfreq in either tree.

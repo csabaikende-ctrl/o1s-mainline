@@ -50,7 +50,7 @@ was derived from [t2s-mainline-linux](https://github.com/jimmycarles9991-glitch/
 - vibrator: MAX77705 haptic over the Exynos PWM, see [`docs/VIBRATOR.md`](docs/VIBRATOR.md)
 - fingerprint: qbt2000 and TEEGRIS `tzdev` drivers build, but nothing is installed. The t2s project found it blocked by EL3 firmware on the same chip, so it is unlikely to work; see [`docs/FINGERPRINT-NOTES.md`](docs/FINGERPRINT-NOTES.md)
 
-**Not yet:** cameras, modem (calls, SMS, mobile data).
+**Not yet:** microphone, cameras, modem (calls, SMS, mobile data).
 
 ## Quick start (tethered, no changes to Android)
 
@@ -63,6 +63,10 @@ was derived from [t2s-mainline-linux](https://github.com/jimmycarles9991-glitch/
 
 The full guide covers the native install, the helper app, getting back to stock
 and sharing an image: [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md).
+
+**On Windows:** flashing works with Brokkr's Windows build, and the native
+install needs no PC afterwards. The build and tether scripts need Linux; they
+can run in WSL2, see [`docs/WSL.md`](docs/WSL.md) (not tested yet).
 
 ## Building
 
@@ -122,13 +126,13 @@ o1s-mainline/
 
 - [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md): booting, tethered and native
   install, everyday use, back to stock
+- [`docs/WSL.md`](docs/WSL.md): using the tools from Windows
 - [`docs/STATUS.md`](docs/STATUS.md): per-subsystem bring-up status
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): boot flow, kernel and DTS layout
 - [`docs/PITFALLS.md`](docs/PITFALLS.md): bring-up pitfalls and their fixes
 - [`docs/INDEX.md`](docs/INDEX.md): everything else
 
-[README.pt-BR.md](README.pt-BR.md) is older and still describes the 7.3
-boot-partition flow.
+Em português: [README.pt-BR.md](README.pt-BR.md).
 
 ## Credits
 
