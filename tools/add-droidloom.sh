@@ -99,7 +99,14 @@ PKGS="droidloom-runtime droidloom-image"
 echo "== installing $PKGS"
 INST="pacman -Syu --noconfirm --needed $PKGS && pacman -Scc --noconfirm >/dev/null"
 if [ "$LIVE" = 1 ]; then /bin/bash -euo pipefail -c "$INST"
-else arch-chroot "$MNT" /bin/bash -euo pipefail -c "$INST"; fi
+else
+  # arch-chroot binds the host's /run, so on a host booted with systemd
+  # (WSL included) Droidloom's upgrade hook sees /run/systemd/system, tries
+  # to stop droidloomd with systemctl (ignored in a chroot) and then refuses.
+  # A private, empty /run makes the hook treat it as the offline image it is.
+  arch-chroot "$MNT" unshare --mount --propagation private /bin/bash -euo pipefail -c \
+    "mount -t tmpfs -o nosuid,nodev,mode=0755 run /run && $INST"
+fi
 
 # Start the runtime with the user session on the phone (first start still
 # needs the user's `droidloomctl start` for the polkit prompt).
