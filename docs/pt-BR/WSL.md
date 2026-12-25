@@ -189,3 +189,23 @@ Os scripts em `tools/*` que só conversam com o aparelho (`test-vibrator.sh`,
 funcionam no WSL quando o aparelho responde em `10.21.0.2`, ou seja, com a
 configuração tethered acima. Também funcionam no Git Bash se a rede USB do
 aparelho for acessível pelo Windows.
+
+Eles entram com a chave `~/.ssh/o1s_phone`. Crie uma vez, num segundo terminal
+do WSL enquanto o `tether-root.sh` continua rodando no primeiro:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/o1s_phone -N ""
+```
+```bash
+ssh-copy-id -i ~/.ssh/o1s_phone.pub user@10.21.0.2
+```
+
+O `ssh-copy-id` pede a senha do usuário do aparelho (o PIN que você passou ao
+`build-rootfs.sh`). Depois disso, rode um script a partir da pasta do
+repositório, por exemplo:
+
+```bash
+tools/haptics/test-vibrator.sh
+```
+
+Scripts que usam `sudo` no aparelho pedem o mesmo PIN uma vez.
