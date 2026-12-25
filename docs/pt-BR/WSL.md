@@ -95,7 +95,8 @@ sudo pacman -Syu --needed base-devel git clang lld llvm aarch64-linux-gnu-gcc \
   qemu-user-static-binfmt e2fsprogs arch-install-scripts
 ```
 
-Depois siga a seção **Compilando** do README dentro do WSL: clone o
+Confira a instalação com `tools/check-host.sh` (rode como root para checar
+tudo do boot tethered; ele não muda nada de forma permanente). Depois siga a seção **Compilando** do README dentro do WSL: clone o
 repositório na sua home do WSL, clone o Linux v7.4 em `linux/`, aplique os
 patches e rode:
 

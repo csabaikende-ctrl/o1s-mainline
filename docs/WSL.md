@@ -94,7 +94,8 @@ sudo pacman -Syu --needed base-devel git clang lld llvm aarch64-linux-gnu-gcc \
   qemu-user-static-binfmt e2fsprogs arch-install-scripts
 ```
 
-Then follow the README's **Building** section inside WSL: clone the repo into
+Check the setup with `tools/check-host.sh` (run it as root for the full
+tethered-boot checks; it changes nothing permanent). Then follow the README's **Building** section inside WSL: clone the repo into
 your WSL home, clone Linux v7.4 into `linux/`, apply the patches, and run:
 
 ```bash

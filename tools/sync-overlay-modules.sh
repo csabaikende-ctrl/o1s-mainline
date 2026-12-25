@@ -19,7 +19,11 @@ fail() { echo "sync-modules: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || fail "run as root (sudo)"
 [ -f "$OVL" ] || { echo "== no overlay yet: the base image is used as built"; exit 0; }
 KV=$(ls "$MODROOT/lib/modules" 2>/dev/null | head -n1)
-[ -n "$KV" ] || fail "no staged modules in $MODROOT (run modules_install first)"
+if [ -z "$KV" ]; then
+  echo "== no staged kernel modules in $MODROOT: leaving the overlay's modules as they are"
+  echo "   (fine if you flashed the kernel this image was built with)"
+  exit 0
+fi
 pgrep -f "qemu-nbd.*$(basename "$OVL")" >/dev/null && fail "overlay is being served; stop tether-root.sh first"
 
 STAMP=$( { cd "$MODROOT/lib/modules/$KV" && find . -name '*.ko*' -type f -print0 | sort -z | xargs -0 sha256sum
@@ -28,9 +32,10 @@ STAMP=$( { cd "$MODROOT/lib/modules/$KV" && find . -name '*.ko*' -type f -print0
 modprobe nbd max_part=0 2>/dev/null || true
 DEV=""
 for d in /sys/block/nbd*; do
+  [ -e "$d/size" ] || continue
   [ "$(cat "$d/size")" = 0 ] && { DEV=/dev/${d##*/}; break; }
 done
-[ -n "$DEV" ] || fail "no free /dev/nbd device"
+[ -n "$DEV" ] || fail "no free /dev/nbd device (is the nbd kernel module available? try: modprobe nbd)"
 MNT=$(mktemp -d)
 cleanup() {
   set +e
