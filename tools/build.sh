@@ -239,6 +239,11 @@ mv -f ../artifacts/Image.tmp ../artifacts/Image
 [ -f sound/soc/samsung/exynos2100-vts-slif.ko ] && cp sound/soc/samsung/exynos2100-vts-slif.ko ../artifacts/
 [ -f sound/soc/samsung/t2s-audio-machine.ko ] && cp sound/soc/samsung/t2s-audio-machine.ko ../artifacts/
 
+# Stage the modules for build-rootfs.sh / sync-overlay-modules.sh.
+echo "== Staging modules (artifacts/modroot)"
+rm -rf -- ../artifacts/modroot
+"${M[@]}" INSTALL_MOD_PATH=../artifacts/modroot INSTALL_MOD_STRIP=1 modules_install >/dev/null
+
 echo "== Building DTB ($DTB)"
 gcc -E -nostdinc -undef -x assembler-with-cpp -I include -I scripts/dtc/include-prefixes \
   ../kernel/dts/exynos2100-o1s.dts | dtc -I dts -O dtb -o "../$DTB" -
