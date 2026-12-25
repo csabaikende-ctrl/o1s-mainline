@@ -51,4 +51,4 @@ echo "== running add-$NAME.sh on the phone (it asks for the phone's sudo passwor
 ARGS=""
 for a in "$@"; do ARGS="$ARGS $(printf '%q' "$a")"; done
 ssh -t "${SSHOPT[@]}" "$PHONE" "sudo env LIVE=1 bash \"$DIR/tools/add-$NAME.sh\"$ARGS"
-echo "== done. Reboot the phone to use it: ssh -i $KEY $PHONE sudo reboot"
+echo "== done. Reboot the phone to use it: ssh -t -i $KEY $PHONE sudo reboot"
