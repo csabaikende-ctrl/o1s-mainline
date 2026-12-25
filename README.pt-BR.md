@@ -80,11 +80,9 @@ precisam de Linux; eles podem rodar no WSL2, veja [`docs/pt-BR/WSL.md`](docs/pt-
 ```bash
 git clone https://github.com/csabaikende-ctrl/o1s-mainline.git
 cd o1s-mainline
-git clone https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git linux
-cd linux && git checkout v7.4
-git am --keep-cr ../kernel/patches/o1s-7.4-tree/000*.patch
-git apply ../kernel/patches/o1s-7.4-tree/9999-o1s-working-tree.patch
-cd ..
+# --depth 1: só a v7.4, sem o histórico inteiro (download bem menor)
+git clone --depth 1 --branch v7.4 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git linux
+tools/apply-kernel-patches.sh
 ```
 
 Depois:

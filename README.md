@@ -77,11 +77,9 @@ can run in WSL2, see [`docs/WSL.md`](docs/WSL.md) (not tested yet).
 ```bash
 git clone https://github.com/csabaikende-ctrl/o1s-mainline.git
 cd o1s-mainline
-git clone https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git linux
-cd linux && git checkout v7.4
-git am --keep-cr ../kernel/patches/o1s-7.4-tree/000*.patch
-git apply ../kernel/patches/o1s-7.4-tree/9999-o1s-working-tree.patch
-cd ..
+# --depth 1: only v7.4, not the whole history (much smaller download)
+git clone --depth 1 --branch v7.4 https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git linux
+tools/apply-kernel-patches.sh
 ```
 
 Then:

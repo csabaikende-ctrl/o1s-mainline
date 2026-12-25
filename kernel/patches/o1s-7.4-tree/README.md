@@ -5,6 +5,10 @@
 The kernel used for the o1s builds is Linux v7.4 plus these patches. Apply them
 in order on a clean `v7.4` checkout:
 
+The easy way: from the repo root, run `tools/apply-kernel-patches.sh` on a
+fresh `git clone --depth 1 --branch v7.4` of Linux in `linux/`. It needs no git
+identity and recovers from a failed earlier try. By hand:
+
 ```bash
 git checkout v7.4
 git am --keep-cr 000*.patch   # --keep-cr: a few sensor hub headers have CRLF lines
