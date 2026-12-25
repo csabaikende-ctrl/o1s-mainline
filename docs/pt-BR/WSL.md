@@ -92,7 +92,7 @@ Instale as ferramentas de build (Arch):
 ```bash
 sudo pacman -Syu --needed base-devel git clang lld llvm aarch64-linux-gnu-gcc \
   dtc python bc cpio libarchive qemu-img qemu-user-static \
-  qemu-user-static-binfmt e2fsprogs arch-install-scripts
+  qemu-user-static-binfmt e2fsprogs arch-install-scripts rust rust-src rust-bindgen
 ```
 
 Confira a instalação com `tools/check-host.sh` (rode como root para checar

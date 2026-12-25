@@ -39,6 +39,12 @@ need dtc dtc "device tree"
 need bc bc "the kernel build"
 need cpio cpio "the initramfs"
 need python3 python "build scripts"
+need rustc rust "the kernel's Rust Binder (Droidloom)"
+need bindgen rust-bindgen "the kernel's Rust Binder (Droidloom)"
+if have rustc; then
+  if [ -d "$(rustc --print sysroot 2>/dev/null)/lib/rustlib/src/rust/library" ]; then ok "rust-src"
+  else bad "rust-src missing (pacman -S rust-src) - needed for the kernel's Rust Binder"; fi
+fi
 need bsdtar libarchive "the root image build"
 need mkfs.ext4 e2fsprogs "the root image build"
 need arch-chroot arch-install-scripts "the root image build"
