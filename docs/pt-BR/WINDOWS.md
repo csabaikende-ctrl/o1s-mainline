@@ -9,10 +9,26 @@ disco raiz.
 Isso substitui o caminho pelo usbipd, em que toda leitura de disco passava por
 aparelho → Windows → usbipd → WSL, e uma queda no link USB congelava o aparelho.
 
-> **Status: ainda não testado no Windows.** Nada nesta página rodou num PC com
-> Windows até agora. Só partes foram verificadas, no Linux: o novo gadget USB
-> do aparelho num controlador USB virtual, e o servidor de disco dando boot no
-> sistema raiz ARM a partir dele no QEMU. Por favor, conte como foi.
+> **Status: testado numa máquina virtual Windows, ainda não num PC de verdade
+> com o aparelho de verdade.** O que foi verificado (26/12/2026, VM com Windows
+> Server 2025, Windows PowerShell 5.1 e Python 3.12):
+> - `o1s.ps1 tether` achou uma placa de rede com o endereço MAC do aparelho,
+>   configurou 10.21.0.1, criou a regra de firewall e o compartilhamento de
+>   internet, e serviu a imagem. Um sistema ARM emulado (no lugar do aparelho)
+>   deu boot até o login a partir desse disco. Conexões de qualquer outro
+>   endereço foram bloqueadas. Ctrl-C parou o servidor e removeu a regra e o
+>   compartilhamento.
+> - `image-import`, `image-info` e `image-merge` funcionaram com uma imagem de
+>   tamanho real.
+> - Comandos do aparelho (`perf`, `charger-status`, `run`, `install-thermald`,
+>   `install-reboot-android`, `vibrator`) rodaram nesse sistema ARM emulado por
+>   SSH, incluindo sudo, arquivos com quebras de linha do Windows e argumentos
+>   difíceis.
+>
+> Ainda não testado: um aparelho de verdade num PC com Windows 10/11 de verdade.
+> Ou seja, o lado USB (o Windows carregar o próprio driver de rede NCM e o driver
+> de porta serial para o aparelho) e comandos no hardware de verdade. Os comandos
+> de build pelo WSL também não foram rodados. Por favor, conte como foi.
 
 ## O que você precisa
 
@@ -100,19 +116,44 @@ arquivos ao lado dela, `rootfs-o1s.img.ovl.idx` e `rootfs-o1s.img.ovl.dat`.
 - **manter as mudanças de vez:** `py C:\o1s\repo\tools\o1s-nbd-server.py merge C:\o1s\rootfs-o1s.img`
   grava-as na imagem e apaga o overlay
 
-## Chave SSH e scripts do aparelho
+## Todos os comandos pelo PowerShell: `o1s.ps1`
 
-O Windows já vem com um cliente SSH. Crie uma chave uma vez e copie-a para o
-aparelho (ele pede o PIN do usuário do aparelho):
+O `tools\windows\o1s.ps1` é o ponto de entrada no Windows para todos os
+comandos do o1s. Rode-o sem argumentos para ver a lista completa. Se o
+PowerShell se recusar a rodar scripts, coloque
+`powershell -ExecutionPolicy Bypass -File` na frente de cada comando.
 
 ```powershell
-ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\o1s_phone -N '""'
-type $env:USERPROFILE\.ssh\o1s_phone.pub | ssh user@10.21.0.2 "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+cd C:\o1s\repo
+.\tools\windows\o1s.ps1
 ```
 
-Os scripts `tools/*.sh` do aparelho (teste de vibração, add-ons no aparelho e
-assim por diante) são scripts bash: rode-os pelo Git Bash
-(`winget install Git.Git`), a partir da pasta do repositório.
+- **Comandos do aparelho** (teste de vibração, instaladores, add-ons, Steam,
+  Mesa, PanVK, gravação de tela e assim por diante) rodam de forma nativa. Eles
+  usam o `ssh`/`scp` do próprio Windows e os mesmos scripts do lado do
+  aparelho (`tools\phone\`) que as ferramentas do Linux.
+- **Boot tethered** é `o1s.ps1 tether C:\o1s\rootfs-o1s.img` (PowerShell
+  como administrador), o mesmo que o `o1s-tether.ps1` acima.
+- **Comandos de build** (`build-kernel`, `build-rootfs`, `build-recovery`,
+  `add-denial` e assim por diante) rodam dentro do WSL2, iniciados pelo
+  PowerShell. O kernel e o sistema raiz Arch não podem ser compilados no
+  próprio Windows: o sistema de build do kernel, o chroot ARM e a imagem ext4
+  precisam de Linux. Defina `O1S_WSL_REPO` se o repositório no WSL não estiver
+  em `~/o1s-mainline`.
+
+A chave SSH, uma vez (pede o PIN do usuário do aparelho):
+
+```powershell
+.\tools\windows\o1s.ps1 setup-key
+```
+
+Depois, por exemplo:
+
+```powershell
+.\tools\windows\o1s.ps1 vibrator
+.\tools\windows\o1s.ps1 addon denial
+.\tools\windows\o1s.ps1 reboot
+```
 
 ## Console serial
 
@@ -132,4 +173,10 @@ mostra um prompt de login, o que ajuda quando a parte de rede não sobe.
 - **O aparelho congela:** olhe a janela do script. Uma queda no link USB aparece
   lá como o aparelho desconectando. Tente outra porta (direto no PC, sem hub) e
   outro cabo, e coloque a *suspensão seletiva de USB* em *Desabilitada* nas
-  opções de energia.
+  opções de energia. Linhas que começam com `!!` significam que ler ou gravar o
+  arquivo de imagem no PC falhou, e dizem o motivo.
+- **`!! read ... failed: No space left on device`:** o disco onde está a imagem
+  está cheio, ou o Windows acha que está. Libere espaço. Nos testes, isso
+  aconteceu uma vez logo depois do `image-merge`: o Windows mostrou o disco como
+  cheio mesmo com o espaço livre, e reiniciar o Windows resolveu. Se acontecer
+  depois de um merge, reinicie o Windows antes de dar boot no aparelho.

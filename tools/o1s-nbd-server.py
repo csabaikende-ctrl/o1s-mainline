@@ -20,6 +20,7 @@ which busybox nbd-client, the Linux kernel client and qemu all use.
 """
 import argparse
 import array
+import errno
 import os
 import socket
 import struct
@@ -262,21 +263,24 @@ def transmission(sock, disk):
                     disk.write(off, data)
                     if cflags & CMDFLAG_FUA:
                         disk.flush()
-                except OSError:
-                    err = EIO
+                except OSError as e:
+                    log(f"!! write at {off} failed: {e}")
+                    err = ENOSPC if e.errno == errno.ENOSPC else EIO
         elif cmd == CMD_READ:
             if length > MAX_REQ or off + length > disk.size:
                 err = EINVAL
             else:
                 try:
                     payload = disk.read(off, length)
-                except OSError:
+                except OSError as e:
+                    log(f"!! read at {off} failed: {e}")
                     err = EIO
         elif cmd == CMD_FLUSH:
             try:
                 if not disk.readonly:
                     disk.flush()
-            except OSError:
+            except OSError as e:
+                log(f"!! flush failed: {e}")
                 err = EIO
         elif cmd == CMD_TRIM:
             pass                          # advisory: keeping the data is allowed
@@ -362,7 +366,13 @@ def cmd_import(a):
             done += len(b)
             if done % (1 << 30) < chunk:
                 print(f"\r   {done / 2**30:.1f} / {size / 2**30:.1f} GiB", end="", flush=True)
-        dst.truncate(size)
+        # Grow the file by writing its last byte. truncate() would work on
+        # Linux, but on Windows the C runtime grows a file by writing zeros,
+        # which takes real disk space even in a sparse file.
+        dst.seek(0, 2)
+        if dst.tell() < size:
+            dst.seek(size - 1)
+            dst.write(b"\0")
     print()
     log(f"== {a.dest}: {size / 2**30:.1f} GiB, {written / 2**30:.2f} GiB of data"
         + ("" if sparse else " (file system could not mark it sparse: it uses the full size on disk)"))

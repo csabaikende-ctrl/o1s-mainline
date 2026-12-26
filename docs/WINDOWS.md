@@ -8,10 +8,24 @@ with its own driver, and a small Python program serves the root disk.
 This replaces the usbipd route, where every disk read went phone → Windows →
 usbipd → WSL, and a dropped USB link froze the phone.
 
-> **Status: not tested on Windows yet.** Nothing on this page has run on a
-> Windows PC so far. Only parts were checked, on Linux: the phone's new USB
-> gadget against a virtual USB controller, and the disk server by booting the
-> ARM root filesystem from it in QEMU. Please report how it goes.
+> **Status: tested in a Windows virtual machine, not yet on a real PC with a
+> real phone.** What was checked (2026-12-26, Windows Server 2025 VM with
+> Windows PowerShell 5.1 and Python 3.12):
+> - `o1s.ps1 tether` found a network card with the phone's MAC address, set
+>   10.21.0.1, added the firewall rule and internet sharing, and served the
+>   image. An emulated ARM system (standing in for the phone) booted to its
+>   login prompt from that disk. Connections from any other address were
+>   blocked. Ctrl-C stopped the server and removed the rule and the sharing.
+> - `image-import`, `image-info` and `image-merge` worked on a full-size image.
+> - Phone commands (`perf`, `charger-status`, `run`, `install-thermald`,
+>   `install-reboot-android`, `vibrator`) ran against that emulated ARM system
+>   over SSH, including sudo, files with Windows line endings and tricky
+>   arguments.
+>
+> Not tested yet: a real phone on a real Windows 10/11 PC. That means the USB
+> side (Windows loading its own NCM network driver and the serial port driver
+> for the phone) and real hardware commands. The build commands through WSL
+> were not run either. Please report how it goes.
 
 ## What you need
 
@@ -98,19 +112,41 @@ files next to it, `rootfs-o1s.img.ovl.idx` and `rootfs-o1s.img.ovl.dat`.
 - **keep the changes for good:** `py C:\o1s\repo\tools\o1s-nbd-server.py merge C:\o1s\rootfs-o1s.img`
   writes them into the image and deletes the overlay
 
-## SSH key and phone scripts
+## All commands from PowerShell: `o1s.ps1`
 
-Windows has an SSH client built in. Make a key once and copy it to the phone
-(it asks for the phone user's PIN):
+`tools\windows\o1s.ps1` is the Windows entry point for every o1s command. Run
+it without arguments for the full list. If PowerShell refuses to run scripts,
+start each command with `powershell -ExecutionPolicy Bypass -File` in front.
 
 ```powershell
-ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\o1s_phone -N '""'
-type $env:USERPROFILE\.ssh\o1s_phone.pub | ssh user@10.21.0.2 "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+cd C:\o1s\repo
+.\tools\windows\o1s.ps1
 ```
 
-The `tools/*.sh` phone scripts (vibrator test, add-ons on the phone and so on)
-are bash scripts: run them from Git Bash (`winget install Git.Git`), from the
-repo folder.
+- **Phone commands** (vibrator test, installers, add-ons, Steam, Mesa, PanVK,
+  screen recording and so on) run natively. They use Windows' own `ssh`/`scp`
+  and the same phone-side scripts (`tools\phone\`) as the Linux tools.
+- **Tethered boot** is `o1s.ps1 tether C:\o1s\rootfs-o1s.img` (administrator
+  PowerShell), the same as `o1s-tether.ps1` above.
+- **Build commands** (`build-kernel`, `build-rootfs`, `build-recovery`,
+  `add-denial` and so on) run inside WSL2, started from PowerShell. The kernel
+  and the Arch root filesystem can't be built on Windows itself: the kernel's
+  build system, the ARM chroot and the ext4 image all need Linux. Set
+  `O1S_WSL_REPO` if the repo in WSL is not `~/o1s-mainline`.
+
+The SSH key, once (asks the phone user's PIN):
+
+```powershell
+.\tools\windows\o1s.ps1 setup-key
+```
+
+Then for example:
+
+```powershell
+.\tools\windows\o1s.ps1 vibrator
+.\tools\windows\o1s.ps1 addon denial
+.\tools\windows\o1s.ps1 reboot
+```
 
 ## Serial console
 
@@ -130,4 +166,10 @@ login prompt, which helps when the network side does not come up.
 - **The phone freezes:** look at the script window. A dropped USB link shows up
   there as the phone disconnecting. Try another port (directly on the PC, no
   hub) and cable, and set *USB selective suspend* to *Disabled* in the power
-  options.
+  options. Lines starting with `!!` mean reading or writing the image file on
+  the PC failed, and they say why.
+- **`!! read ... failed: No space left on device`:** the drive holding the
+  image is full, or Windows thinks it is. Free some space. In testing, this
+  happened once right after `image-merge`: Windows reported the drive as full
+  although the space was there, and a restart of Windows fixed it. If it
+  happens after a merge, restart Windows before booting the phone.

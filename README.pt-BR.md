@@ -73,8 +73,9 @@ o compartilhamento de imagens: [`docs/pt-BR/USER-GUIDE.md`](docs/pt-BR/USER-GUID
 **No Windows:** a gravação funciona com a versão Windows do Brokkr, e a
 instalação nativa não precisa de PC depois. O build precisa de Linux, o que
 funciona no WSL2 (veja [`docs/pt-BR/WSL.md`](docs/pt-BR/WSL.md), testado por
-selekt.wrx). Um caminho nativo no Windows para o boot tethered, sem WSL nem usbipd, está
-escrito mas **ainda não foi testado no Windows**: veja [`docs/pt-BR/WINDOWS.md`](docs/pt-BR/WINDOWS.md).
+selekt.wrx). Um caminho nativo no Windows para o boot tethered e todos os comandos do
+aparelho, sem WSL nem usbipd, foi testado numa máquina virtual Windows mas
+**ainda não num PC de verdade com o aparelho de verdade**: veja [`docs/pt-BR/WINDOWS.md`](docs/pt-BR/WINDOWS.md).
 
 ## Compilando
 
