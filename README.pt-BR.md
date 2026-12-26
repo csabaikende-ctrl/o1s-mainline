@@ -156,6 +156,9 @@ o1s-mainline/
   dispositivo e fontes do Exynos 2100
 - [Denial Mobile](https://github.com/denialwm/denial), Droidloom, Mesa
   (Panfrost/PanVK) e [Brokkr](https://github.com/Gabriel2392/brokkr-flash)
+- selekt.wrx: testes num S21 de verdade, incluindo o primeiro build no Windows
+  (WSL) e o primeiro boot tethered a partir dele, que revelaram muitas das
+  correções acima
 
 ## Licença
 

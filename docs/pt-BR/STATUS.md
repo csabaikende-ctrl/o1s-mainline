@@ -21,10 +21,10 @@ Linux ARM com o shell Denial Mobile.
 - Apps Android e Google Play (Droidloom), Steam (cliente nativo ARM64, Big Picture)
 - Acesso remoto: SSH, wayvnc pelo USB ou Tailscale
 - Reiniciar para o Android e para o modo download (nó `reboot-mode` na DT)
+- Vibração: háptico MAX77705 pelo PWM do Exynos, com o gate de clock do PWM no PERIC0 ligado no
+  boot ([`VIBRATOR.md`](VIBRATOR.md); confirmado com `tools/haptics/test-vibrator.sh` em 26/12/2026)
 
 ### Compilado, ainda não testado no aparelho
-- Vibração: háptico MAX77705 pelo PWM do Exynos, com o gate de clock do PWM no PERIC0 ligado no
-  boot ([`VIBRATOR.md`](VIBRATOR.md))
 - Instalação nativa completa numa ROM sem criptografia de metadados (testada só num emulador e
   no QEMU, veja [`USER-GUIDE.md`](USER-GUIDE.md))
 - Scripts de limite de carga e de sonda da câmera em `tools/charging/` e `tools/camera/`
@@ -45,7 +45,6 @@ Linux ARM com o shell Denial Mobile.
   criptografia apaga os dados.
 
 ## Próximos passos
-- Gravar o recovery tethered mais novo e rodar `tools/haptics/test-vibrator.sh`.
 - Rodar de novo o build do Mesa com X11 no aparelho (`tools/mesa-g78-x11.sh`) e depois refazer a
   imagem nativa.
 - Puxar os arquivos do TEE original, só leitura, com o aparelho no Android

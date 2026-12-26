@@ -21,10 +21,10 @@ ARM with the Denial Mobile shell.
 - Android apps and Google Play (Droidloom), Steam (native ARM64 client, Big Picture)
 - Remote access: SSH, wayvnc over USB or Tailscale
 - Reboot to Android and to download mode (`reboot-mode` DT node)
+- Vibrator: MAX77705 haptic over the Exynos PWM, with the PERIC0 PWM clock gate turned on at
+  boot (`docs/VIBRATOR.md`; confirmed with `tools/haptics/test-vibrator.sh` on 2026-12-26)
 
 ### Built, not yet tested on the phone
-- Vibrator: MAX77705 haptic over the Exynos PWM, with the PERIC0 PWM clock gate turned on at
-  boot (`docs/VIBRATOR.md`)
 - Native install end to end on a ROM without metadata encryption (tested in an emulator and
   QEMU only, see `docs/USER-GUIDE.md`)
 - Charging limit and camera probe scripts in `tools/charging/` and `tools/camera/`
@@ -43,7 +43,6 @@ ARM with the Denial Mobile shell.
   (`docs/ROM.md`); switching between encrypted and unencrypted builds wipes data.
 
 ## Next Steps
-- Flash the newest tethered recovery and run `tools/haptics/test-vibrator.sh`.
 - Rerun the Mesa X11 build on the phone (`tools/mesa-g78-x11.sh`), then remerge the native image.
 - Pull the stock TEE files read-only when the phone is in Android
   (`tools/fingerprint/pull-stock-tee.sh`), for research only.
