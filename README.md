@@ -158,7 +158,8 @@ Em português: [README.pt-BR.md](README.pt-BR.md).
 - [Denial Mobile](https://github.com/denialwm/denial), Droidloom, Mesa
   (Panfrost/PanVK) and [Brokkr](https://github.com/Gabriel2392/brokkr-flash)
 - selekt.wrx: testing on a real S21, including the first build on Windows (WSL)
-  and the first tethered boot from it, which turned up many of the fixes above
+  and the first tethered boot from it, which turned up many of the fixes above,
+  and the first confirmation that the vibrator fix works
 
 ## License
 
