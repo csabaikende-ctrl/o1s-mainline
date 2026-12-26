@@ -26,20 +26,28 @@ warn() { echo "  WARNING: $*"; }
 
 for t in qemu-img e2fsck resize2fs dumpe2fs debugfs; do command -v $t >/dev/null || fail "$t missing"; done
 [ -f "$BASE" ] || fail "missing $BASE"
-[ -f "$OVL" ] || fail "missing $OVL (nothing to merge)"
+# Without a tether overlay (a fresh build that was never booted tethered)
+# the base image alone becomes the native image.
+NO_OVL=0
+[ -f "$OVL" ] || { NO_OVL=1; echo "  no tether overlay: using $BASE as it is"; }
 if pgrep -f "qemu-nbd.*$(basename "$OVL")" >/dev/null || pgrep -f tether-root.sh >/dev/null; then
   fail "the tether is running: power the phone off and stop tether-root.sh first"
 fi
 [ -f "$A/recovery-o1s-native.img" ] || fail "missing $A/recovery-o1s-native.img (O1S_ROOT=data tools/build-recovery.sh)"
 grep -aq "o1s.dualboot=1" "$A/recovery-o1s-native.img" || fail "recovery-o1s-native.img lacks the dual-boot marker"
 mkdir -p "$OUT"
-NEED=$(qemu-img info -U --output=json "$OVL" | python3 -I -c 'import json,sys;print(json.load(sys.stdin)["virtual-size"])')
+SRC=$OVL; [ $NO_OVL = 1 ] && SRC=$BASE
+NEED=$(qemu-img info -U --output=json "$SRC" | python3 -I -c 'import json,sys;print(json.load(sys.stdin)["virtual-size"])')
 FREE=$(df -B1 --output=avail "$OUT" | tail -1)
 [ "$FREE" -gt $((NEED + 4*1024*1024*1024)) ] || fail "not enough free space in $OUT (need about $((NEED/1073741824 + 4)) GiB)"
 
 echo "== flatten base + overlay"
 rm -f "$WORK"
-qemu-img convert -U -p -f qcow2 -O raw -S 64k "$OVL" "$WORK"
+if [ $NO_OVL = 1 ]; then
+  cp --sparse=always "$BASE" "$WORK"
+else
+  qemu-img convert -U -p -f qcow2 -O raw -S 64k "$OVL" "$WORK"
+fi
 
 echo "== filesystem check"
 set +e; e2fsck -fy "$WORK" >"$OUT/e2fsck.log" 2>&1; rc=$?; set -e

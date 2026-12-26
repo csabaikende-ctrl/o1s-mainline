@@ -134,12 +134,35 @@ function Get-WslRepo {
     return '~/o1s-mainline'
 }
 
+# Run a bash command inside WSL. The command goes through a temporary script
+# file, not the command line: "wsl -- ..." re-parses the line in the user's
+# Linux shell (expanding $VARS there), and Windows PowerShell 5.1 mangles
+# double quotes in native arguments. Only plain paths cross the command line.
 function Invoke-Wsl([string]$Command) {
     Need-Tool wsl 'Install WSL2 first: see docs/WSL.md.'
     $d = Get-WslDistro
     $a = @()
     if ($d) { $a += @('-d', $d) }
-    & wsl.exe @a -- bash -lc $Command
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('o1s-wsl-' + [Guid]::NewGuid().ToString('N') + '.sh')
+    try {
+        $body = $Command.Replace("`r`n", "`n") + "`n"
+        [IO.File]::WriteAllText($tmp, $body, (New-Object Text.UTF8Encoding($false)))
+        $lin = (& wsl.exe @a -e wslpath -u $tmp | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0 -or -not $lin.StartsWith('/')) {
+            Fail "WSL cannot see $tmp (is the distribution installed and running? try: wsl -l -v)"
+        }
+        & wsl.exe @a -e bash -l $lin
+    } finally {
+        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# The repo path for a WSL shell command: ~/ stays unquoted so it expands.
+function Wsl-RepoArg {
+    $r = Get-WslRepo
+    if ($r -eq '~') { return '~' }
+    if ($r.StartsWith('~/')) { return '~/' + (Q $r.Substring(2)) }
+    return (Q $r)
 }
 
 # Windows path of the build tree: this repo if it has build output, else the
@@ -151,7 +174,7 @@ function Get-BuildRoot {
         $script:BuildRoot = $Repo; return $Repo
     }
     $repo = Get-WslRepo
-    $win = (Invoke-Wsl ('cd ' + $repo + ' 2>/dev/null && wslpath -w "$(pwd)"') | Out-String)
+    $win = (Invoke-Wsl ('cd ' + (Wsl-RepoArg) + ' 2>/dev/null && wslpath -w "$(pwd)"') | Out-String)
     $win = ($win -split "`n" | Where-Object { $_.Trim() } | Select-Object -Last 1)
     if (-not $win -or -not (Test-Path -LiteralPath $win.Trim())) {
         Fail "no build output here and no repo at $repo in WSL (set O1S_WSL_REPO)"
@@ -171,7 +194,7 @@ function Invoke-Build([string]$script, [string[]]$rest) {
     $argText = ''
     foreach ($a in $rest) { $argText += ' ' + (Q $a) }
     Write-Host "== in WSL ($repo): tools/$script$argText"
-    Invoke-Wsl ('cd ' + $repo + ' && ' + 'tools/' + $script + $argText)
+    Invoke-Wsl ('cd ' + (Wsl-RepoArg) + ' && ' + 'tools/' + (Q $script) + $argText)
 }
 
 function Show-Help {
@@ -195,6 +218,7 @@ Tethered boot (native Windows, administrator PowerShell):
 Install and fix on the phone (each asks the PIN once):
   install-thermald | install-bt-address | install-charging | install-autobrightness
   install-reboot-android | fix-wireless-rebind | shell-fix
+  finish                    after the first boot: key + sensor hub + thermal + BT address
   install-sensorhub         sensor hub driver, lhd runtime and boot service
   addon denial|droidloom [--no-gapps]   add-on installer run on the phone
   steam                     Steam (STEAM_FEX=0 for native ARM64 games only)
@@ -237,6 +261,20 @@ switch ($cmd) {
         Get-Content -LiteralPath "$Key.pub" |
             & ssh -o ConnectTimeout=10 $Phone "umask 077; mkdir -p ~/.ssh && tr -d '\r' >> ~/.ssh/authorized_keys && echo key installed"
         $rc = $LASTEXITCODE
+    }
+    'finish' {
+        # After the first Linux boot (tools/windows/setup.ps1 points here):
+        # key, sensor hub, thermal throttling, Bluetooth address.
+        $rc = 0
+        if (-not (Test-Path -LiteralPath $Key) -or -not (Test-Path -LiteralPath "$Key.pub")) { Fail "no SSH key $Key (run setup.ps1 or o1s.ps1 setup-key)" }
+        & ssh -n -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes -i $Key $Phone true 2>$null
+        if ($LASTEXITCODE -ne 0) { & $PSCommandPath setup-key; if ($LASTEXITCODE -ne 0) { Fail 'copying the key failed' } }
+        foreach ($c in 'install-sensorhub', 'install-thermald', 'install-bt-address') {
+            Write-Host "== $c (the phone's sudo password is your PIN)"
+            & $PSCommandPath $c
+            if ($LASTEXITCODE -ne 0) { Write-Host "o1s: $c failed (see above)" -ForegroundColor Yellow; $rc = 1 }
+        }
+        if ($rc -eq 0) { Write-Host '== done; reboot the phone once so everything starts cleanly' }
     }
     'ssh' { Need-Key; Invoke-Ssh -Command '' -Tty; $rc = $LASTEXITCODE }
     'reboot' { Need-Key; Invoke-Ssh -Command 'sudo reboot' -Tty; $rc = $LASTEXITCODE }
@@ -505,7 +543,7 @@ switch ($cmd) {
 
     # ---- build commands: inside WSL ----
     'check-host' { Invoke-Build 'check-host.sh' $rest; $rc = $LASTEXITCODE }
-    'build-kernel' { Invoke-Wsl ('cd ' + (Get-WslRepo) + ' && KERNEL_LLVM=${KERNEL_LLVM:-1} tools/build.sh' + (($rest | ForEach-Object { ' ' + (Q $_) }) -join '')); $rc = $LASTEXITCODE }
+    'build-kernel' { Invoke-Wsl ('cd ' + (Wsl-RepoArg) + ' && KERNEL_LLVM=${KERNEL_LLVM:-1} tools/build.sh' + (($rest | ForEach-Object { ' ' + (Q $_) }) -join '')); $rc = $LASTEXITCODE }
     'build-recovery' { Invoke-Build 'build-recovery.sh' $rest; $rc = $LASTEXITCODE }
     'build-rootfs' { Invoke-Build 'build-rootfs.sh' $rest; $rc = $LASTEXITCODE }
     'build-busybox' { Invoke-Build 'build-busybox.sh' $rest; $rc = $LASTEXITCODE }
@@ -520,7 +558,7 @@ switch ($cmd) {
     'check-release' { Invoke-Build 'check-release-image.sh' $rest; $rc = $LASTEXITCODE }
     'sync-modules' { Invoke-Build 'sync-overlay-modules.sh' $rest; $rc = $LASTEXITCODE }
     'apply-patches' { Invoke-Build 'apply-kernel-patches.sh' $rest; $rc = $LASTEXITCODE }
-    'helper-apk' { Invoke-Wsl ('cd ' + (Get-WslRepo) + '/helper-app && ./build-apk.sh' + (($rest | ForEach-Object { ' ' + (Q $_) }) -join '')); $rc = $LASTEXITCODE }
+    'helper-apk' { Invoke-Wsl ('cd ' + (Wsl-RepoArg) + ' && cd helper-app && ./build-apk.sh' + (($rest | ForEach-Object { ' ' + (Q $_) }) -join '')); $rc = $LASTEXITCODE }
     'wsl' {
         if ($rest.Count -lt 1) { Fail 'usage: o1s.ps1 wsl SCRIPT [ARGS]   (a script under tools/)' }
         $s = $rest[0] -replace '\\', '/'

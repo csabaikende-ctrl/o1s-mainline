@@ -18,6 +18,8 @@
 #   O1S_USER      login name of the phone user (default: user)
 #   O1S_PIN       numeric password for that user, also the Phosh lockscreen
 #                 PIN (required; nothing is defaulted)
+#   O1S_PIN_FILE  read O1S_PIN from this file instead (first line), so the PIN
+#                 never appears on a command line (tools/setup.sh uses this)
 #   ALARM_TAR     Arch Linux ARM aarch64 tarball
 #                 (default: ../sources/alarm/ArchLinuxARM-aarch64-latest.tar.gz)
 #   FW_DIR        stock vendor firmware dir (proprietary/vendor/firmware of
@@ -45,6 +47,10 @@ O1S_HEADLESS=${O1S_HEADLESS:-0}
 
 fail() { echo "build-rootfs: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || fail "run as root (sudo)"
+if [ -n "${O1S_PIN_FILE:-}" ]; then
+  [ -r "$O1S_PIN_FILE" ] || fail "cannot read O1S_PIN_FILE $O1S_PIN_FILE"
+  IFS= read -r O1S_PIN < "$O1S_PIN_FILE" || true
+fi
 [ -n "${O1S_PIN:-}" ] || fail "set O1S_PIN (numeric password / lockscreen PIN)"
 case "$O1S_PIN" in *[!0-9]*) fail "O1S_PIN must be digits only (Phosh lockscreen keypad)";; esac
 [[ "$O1S_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || fail "invalid O1S_USER"
