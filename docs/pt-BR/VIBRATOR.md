@@ -2,7 +2,7 @@
 
 > 🇺🇸 [English](../VIBRATOR.md)
 
-Status: suporte no kernel e na DT escrito em 2026-12-24. Compila, mas ainda NÃO foi testado no hardware.
+Status: suporte no kernel e na DT escrito em 2026-12-24; confirmado funcionando num S21 de verdade em 26/12/2026 com `tools/haptics/test-vibrator.sh`.
 
 ## Hardware (da DT original do o1s, r22)
 

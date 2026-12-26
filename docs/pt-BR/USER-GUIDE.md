@@ -45,8 +45,7 @@ O sistema de arquivos raiz do Linux vem de um de dois lugares:
 | Steam (cliente nativo ARM64) | O Big Picture funciona; a maioria dos jogos de Windows não (o Vulkan é experimental) |
 | Área de trabalho remota | wayvnc, pelo USB ou Tailscale |
 
-Ainda não: microfone, câmeras, modem (chamadas/SMS/dados móveis), digital. A
-vibração está escrita, mas não testada, veja [`VIBRATOR.md`](VIBRATOR.md).
+Ainda não: microfone, câmeras, modem (chamadas/SMS/dados móveis), digital.
 
 ## Uso tethered (sem mudar o Android)
 
@@ -58,8 +57,9 @@ vibração está escrita, mas não testada, veja [`VIBRATOR.md`](VIBRATOR.md).
 5. Para parar: desligue o aparelho (ou use **Reboot to Android**) e aperte
    Ctrl-C no terminal do tether.
 
-No Windows, o script de tether roda dentro do WSL2 com o usbipd-win: veja
-[`WSL.md`](WSL.md).
+No Windows, o boot tethered roda direto no Windows, com um recovery compilado
+depois da mudança para o gadget NCM: veja [`WINDOWS.md`](WINDOWS.md). O caminho
+antigo, dentro do WSL2 com o usbipd-win, está em [`WSL.md`](WSL.md).
 
 ## Instalação nativa (Linux no aparelho, sem PC)
 
@@ -135,9 +135,8 @@ Google Play; verifique se você pode redistribuí-los antes de publicar.
   rode `tools/shell-fix/install-shell-fix.sh` e
   `tools/sensorhub/install-sensorhub.sh` e reinicie (o driver do hub nunca é
   descarregado).
-- Vibração: grave o recovery tethered mais novo (ele tem a correção do clock
-  do PWM), inicie o `tools/tether-root.sh` e rode
-  `tools/haptics/test-vibrator.sh`. Veja [`VIBRATOR.md`](VIBRATOR.md).
+- Vibração: funciona com um recovery tethered compilado depois da correção do
+  clock do PWM. Teste com `tools/haptics/test-vibrator.sh`. Veja [`VIBRATOR.md`](VIBRATOR.md).
 - Digital: os drivers do kernel compilam (qbt2000, tzdev), nada é instalado.
   O projeto t2s descobriu que o firmware EL3 a bloqueia no mesmo chip; veja
   [`FINGERPRINT-NOTES.md`](FINGERPRINT-NOTES.md).

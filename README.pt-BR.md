@@ -51,9 +51,9 @@ deriva do [t2s-mainline-linux](https://github.com/jimmycarles9991-glitch/t2s-mai
 | Steam (cliente nativo ARM64) | O Big Picture funciona |
 | Área de trabalho remota | wayvnc pelo USB ou Tailscale |
 | Reiniciar para o Android / modo download | Nó `reboot-mode` na DT |
+| Vibração | Háptico MAX77705 pelo PWM do Exynos, veja [`docs/pt-BR/VIBRATOR.md`](docs/pt-BR/VIBRATOR.md) |
 
 **Escrito, mas ainda não testado no aparelho:**
-- vibração: háptico MAX77705 pelo PWM do Exynos, veja [`docs/pt-BR/VIBRATOR.md`](docs/pt-BR/VIBRATOR.md)
 - digital: os drivers qbt2000 e TEEGRIS `tzdev` compilam, mas nada é instalado. O projeto t2s descobriu que o firmware EL3 bloqueia a digital no mesmo chip, então é improvável que funcione; veja [`docs/pt-BR/FINGERPRINT-NOTES.md`](docs/pt-BR/FINGERPRINT-NOTES.md)
 
 **Ainda não:** microfone, câmeras, modem (chamadas, SMS, dados móveis).
@@ -71,9 +71,10 @@ O guia completo cobre a instalação nativa, o app helper, a volta ao original e
 o compartilhamento de imagens: [`docs/pt-BR/USER-GUIDE.md`](docs/pt-BR/USER-GUIDE.md).
 
 **No Windows:** a gravação funciona com a versão Windows do Brokkr, e a
-instalação nativa não precisa de PC depois. Os scripts de build e de tether
-precisam de Linux; eles podem rodar no WSL2, veja [`docs/pt-BR/WSL.md`](docs/pt-BR/WSL.md)
-(ainda não testado).
+instalação nativa não precisa de PC depois. O build precisa de Linux, o que
+funciona no WSL2 (veja [`docs/pt-BR/WSL.md`](docs/pt-BR/WSL.md), testado por um
+usuário). O boot tethered pode rodar direto no Windows, sem WSL nem usbipd: veja
+[`docs/pt-BR/WINDOWS.md`](docs/pt-BR/WINDOWS.md) (testado em VMs, ainda não num PC de verdade).
 
 ## Compilando
 
@@ -139,7 +140,8 @@ o1s-mainline/
 
 - [`docs/pt-BR/USER-GUIDE.md`](docs/pt-BR/USER-GUIDE.md): boot, instalação tethered e
   nativa, uso diário, volta ao original
-- [`docs/pt-BR/WSL.md`](docs/pt-BR/WSL.md): usando as ferramentas no Windows
+- [`docs/pt-BR/WSL.md`](docs/pt-BR/WSL.md): compilando no Windows pelo WSL2
+- [`docs/pt-BR/WINDOWS.md`](docs/pt-BR/WINDOWS.md): boot tethered direto do Windows
 - [`docs/pt-BR/STATUS.md`](docs/pt-BR/STATUS.md): status de cada subsistema
 - [`docs/pt-BR/ARCHITECTURE.md`](docs/pt-BR/ARCHITECTURE.md): fluxo de boot, layout do kernel e da DTS
 - [`docs/pt-BR/PITFALLS.md`](docs/pt-BR/PITFALLS.md): armadilhas do bring-up e suas soluções

@@ -49,9 +49,9 @@ was derived from [t2s-mainline-linux](https://github.com/jimmycarles9991-glitch/
 | Steam (native ARM64 client) | Big Picture works |
 | Remote desktop | wayvnc over USB or Tailscale |
 | Reboot to Android / download mode | reboot-mode DT node |
+| Vibrator | MAX77705 haptic over the Exynos PWM, see [`docs/VIBRATOR.md`](docs/VIBRATOR.md) |
 
 **Written but not yet tested on the phone:**
-- vibrator: MAX77705 haptic over the Exynos PWM, see [`docs/VIBRATOR.md`](docs/VIBRATOR.md)
 - fingerprint: qbt2000 and TEEGRIS `tzdev` drivers build, but nothing is installed. The t2s project found it blocked by EL3 firmware on the same chip, so it is unlikely to work; see [`docs/FINGERPRINT-NOTES.md`](docs/FINGERPRINT-NOTES.md)
 
 **Not yet:** microphone, cameras, modem (calls, SMS, mobile data).
@@ -69,8 +69,10 @@ The full guide covers the native install, the helper app, getting back to stock
 and sharing an image: [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md).
 
 **On Windows:** flashing works with Brokkr's Windows build, and the native
-install needs no PC afterwards. The build and tether scripts need Linux; they
-can run in WSL2, see [`docs/WSL.md`](docs/WSL.md) (not tested yet).
+install needs no PC afterwards. Building needs Linux, which works in WSL2 (see
+[`docs/WSL.md`](docs/WSL.md), tested by a user). Tethered boot can run from
+Windows itself, without WSL or usbipd: see [`docs/WINDOWS.md`](docs/WINDOWS.md)
+(tested in VMs, not yet on a real PC).
 
 ## Building
 
@@ -135,7 +137,8 @@ o1s-mainline/
 
 - [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md): booting, tethered and native
   install, everyday use, back to stock
-- [`docs/WSL.md`](docs/WSL.md): using the tools from Windows
+- [`docs/WSL.md`](docs/WSL.md): building from Windows in WSL2
+- [`docs/WINDOWS.md`](docs/WINDOWS.md): tethered boot straight from Windows
 - [`docs/STATUS.md`](docs/STATUS.md): per-subsystem bring-up status
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): boot flow, kernel and DTS layout
 - [`docs/PITFALLS.md`](docs/PITFALLS.md): bring-up pitfalls and their fixes

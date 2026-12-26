@@ -45,7 +45,7 @@ Linux's root filesystem comes from one of two places:
 | Steam (native ARM64 client) | Big Picture works; most Windows games won't (Vulkan is experimental) |
 | Remote desktop | wayvnc, over USB or Tailscale |
 
-Not yet: microphone, cameras, modem (calls/SMS/mobile data), fingerprint. The vibrator is written but untested, see `VIBRATOR.md`.
+Not yet: microphone, cameras, modem (calls/SMS/mobile data), fingerprint.
 
 ## Tethered use (no changes to Android)
 
@@ -57,8 +57,9 @@ Not yet: microphone, cameras, modem (calls/SMS/mobile data), fingerprint. The vi
 5. To stop: power the phone off (or use **Reboot to Android**), then press
    Ctrl-C in the tether terminal.
 
-On Windows the tether script runs inside WSL2 with usbipd-win: see
-[`WSL.md`](WSL.md).
+On Windows, tethered boot runs straight from Windows with a recovery built after
+the NCM gadget change: see [`WINDOWS.md`](WINDOWS.md). The older route, inside
+WSL2 with usbipd-win, is in [`WSL.md`](WSL.md).
 
 ## Native install (Linux on the phone, no PC)
 
@@ -130,8 +131,8 @@ parts; check whether you may redistribute them before publishing.
   any other existing install run `tools/shell-fix/install-shell-fix.sh` and
   `tools/sensorhub/install-sensorhub.sh`, then reboot (the loaded hub driver is never
   unloaded).
-- Vibrator: flash the newest tethered recovery (it has the PWM clock fix), start
-  `tools/tether-root.sh`, then run `tools/haptics/test-vibrator.sh`. See `VIBRATOR.md`.
+- Vibrator: works with a tethered recovery built after the PWM clock fix. Check it with
+  `tools/haptics/test-vibrator.sh`. See `VIBRATOR.md`.
 - Fingerprint: kernel drivers build (qbt2000, tzdev), nothing installed. The t2s project
   found it blocked by EL3 firmware on the same chip; see `FINGERPRINT-NOTES.md`.
 - Microphone: not working yet (capture starves, parked upstream too).
