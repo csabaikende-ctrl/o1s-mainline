@@ -37,7 +37,7 @@ O sistema de arquivos raiz do Linux vem de um de dois lugares:
 | Tela, toque, GPU (Mali-G78, OpenGL ES 3.1) | Panfrost com Mesa corrigido para a G78 em `/opt/mesa-g78` |
 | Vulkan 1.4 (experimental) | Por app: `panvk-run <app>` |
 | Wi-Fi, Bluetooth | |
-| Alto-falantes | Ainda há um leve chiado em alguns volumes |
+| Alto-falantes | Ligados por padrão; ainda há um leve chiado em alguns volumes. Desligar: `sudo systemctl disable --now t2s-audio` |
 | Acelerômetro (rotação), sensor de luz (brilho automático), proximidade | Sensor hub da Samsung |
 | Bateria, carregamento, limitação térmica | Limites de corrente do carregador: veja os itens em aberto |
 | Shell Denial Mobile, Phosh como alternativa | |

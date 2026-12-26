@@ -37,7 +37,7 @@ Linux's root filesystem comes from one of two places:
 | Display, touch, GPU (Mali-G78, OpenGL ES 3.1) | Panfrost with a G78-patched Mesa in `/opt/mesa-g78` |
 | Vulkan 1.4 (experimental) | Per app: `panvk-run <app>` |
 | Wi-Fi, Bluetooth | |
-| Speakers | Slight crackle left at some volumes |
+| Speakers | On by default; slight crackle left at some volumes. Off: `sudo systemctl disable --now t2s-audio` |
 | Accelerometer (rotation), light sensor (auto brightness), proximity | Samsung sensor hub |
 | Battery, charging, thermal throttling | Charger current limits: see open items |
 | Denial Mobile shell, Phosh as fallback | |

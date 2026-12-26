@@ -396,8 +396,10 @@ ch 'ssh-keygen -A >/dev/null'
 ch 'systemctl enable sshd systemd-networkd NetworkManager bluetooth o1s-growfs zram-setup \
     gpu-profile o1s-gpu-devfreq t2s-cpufreq o1s-wireless-rebind serial-getty@ttyGS0 \
     iio-sensor-proxy power-profiles-daemon tailscaled 2>&1 | grep -v "^Created symlink" || true'
-# Speakers and NFC are compile-tested only upstream: ship them, keep them off.
-ch 'systemctl disable t2s-audio t2s-nfc 2>/dev/null || true'
+# Speakers are tested on the S21 (o1s): on by default. NFC is compile-tested
+# only: shipped, kept off.
+ch 'systemctl enable t2s-audio 2>&1 | grep -v "^Created symlink" || true'
+ch 'systemctl disable t2s-nfc 2>/dev/null || true'
 ch 'pacman -Scc --noconfirm >/dev/null'
 
 sync
