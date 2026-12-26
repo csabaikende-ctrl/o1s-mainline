@@ -27,6 +27,7 @@ typedef unsigned char u8;
 #include <unistd.h>
 #include <sys/mount.h>
 #include <sys/klog.h>
+#include <sys/stat.h>
 static long k_open(const char *p) { return open(p, O_RDWR); }
 static long k_openro(const char *p) { return open(p, O_RDONLY); }
 static long k_write(long fd, const char *b, u64 n) { return write(fd, b, n); }
@@ -49,6 +50,8 @@ static long k_pread(long fd, void *b, u64 n, u64 off) { return pread(fd, b, n, o
 static long sc(long n, long a, long b, long c, long d, long e) { (void)n;(void)a;(void)b;(void)c;(void)d;(void)e; return -1; }
 static volatile u32 *k_mmap_len(long fd, u64 off, u64 len) { (void)fd;(void)off;(void)len; return 0; }
 static long k_execve(const char *p, char *const a[], char *const e[]) { (void)p;(void)a;(void)e; return -1; }
+static long k_mkdir(const char *p) { return mkdir(p, 0755); }
+static long k_symlink(const char *t, const char *l) { return symlink(t, l); }
 #else
 static long sc(long n, long a, long b, long c, long d, long e)
 {
@@ -102,6 +105,8 @@ static void *k_anon(u64 len)
 static void k_unmap(void *p, u64 len) { sc(215, (long)p, (long)len, 0, 0, 0); }
 static long k_pread(long fd, void *b, u64 n, u64 off) { return sc(67, fd, (long)b, (long)n, (long)off, 0); }
 static long k_execve(const char *p, char *const a[], char *const e[]) { return sc(221, (long)p, (long)a, (long)e, 0, 0); }
+static __attribute__((unused)) long k_mkdir(const char *p) { return sc(34, -100, (long)p, 0755, 0, 0); }                   /* mkdirat */
+static __attribute__((unused)) long k_symlink(const char *t, const char *l) { return sc(36, (long)t, -100, (long)l, 0, 0); } /* symlinkat */
 static volatile u32 *k_mmap_len(long fd, u64 off, u64 len)
 {
 	register long x8 __asm__("x8") = 222;
@@ -685,12 +690,85 @@ static const struct reg blocks_b[] = {
 	{ "ACPM IPC",                        0x15900000, 0x000, 0x010 },
 };
 
+#ifndef O1S_LEGACY_GADGET
+/* USB gadget through configfs: NCM (network, usb0) + ACM (serial, ttyGS0).
+ * The older built-in g_cdc used CDC ECM, which Windows has no driver for. NCM
+ * is driven by Linux (cdc_ncm) and by Windows 10 2004+/11 (UsbNcm.sys); the
+ * Microsoft OS descriptor with compatible ID "WINNCM" makes Windows load that
+ * driver without any manual step. ACM is usbser.sys on Windows, cdc_acm on
+ * Linux. Fixed MAC addresses keep the PC's network adapter the same across
+ * boots. Runs in a child; it keeps retrying the bind until the UDC probes. */
+#ifndef GADGET_DIR
+#define GADGET_DIR "/sys/kernel/config/usb_gadget/o1s"
+#endif
+#ifndef UDC_NAME
+#define UDC_NAME "10e00000.usb"
+#endif
+#define G GADGET_DIR
+static int wr(const char *path, const char *v)
+{
+	long fd = k_openx(path, 1 /* O_WRONLY */);
+	u64 n = 0;
+	if (fd < 0) { out("gadget: cannot open "); out(path); out("\n"); return -1; }
+	while (v[n]) n++;
+	long r = k_write(fd, v, n);
+	k_close(fd);
+	if (r != (long)n) { out("gadget: write failed "); out(path); out("\n"); return -1; }
+	return 0;
+}
+static void gadget_setup(void)
+{
+	static const char *dirs[] = {
+		G, G "/strings/0x409", G "/configs/c.1", G "/configs/c.1/strings/0x409",
+		G "/functions/ncm.usb0", G "/functions/acm.GS0",
+	};
+	static const char *kv[][2] = {
+		{ G "/idVendor", "0x1d6b" },          /* Linux Foundation */
+		{ G "/idProduct", "0x0104" },         /* Multifunction Composite Gadget */
+		{ G "/bcdDevice", "0x0100" },
+		{ G "/bcdUSB", "0x0200" },
+		{ G "/bDeviceClass", "0xEF" },        /* miscellaneous / IAD: composite with */
+		{ G "/bDeviceSubClass", "0x02" },     /* interface association descriptors   */
+		{ G "/bDeviceProtocol", "0x01" },
+		{ G "/strings/0x409/manufacturer", "o1s-mainline" },
+		{ G "/strings/0x409/product", "S21 Linux (USB network + serial)" },
+		{ G "/strings/0x409/serialnumber", "o1s" },
+		{ G "/configs/c.1/strings/0x409/configuration", "NCM + ACM" },
+		{ G "/configs/c.1/MaxPower", "500" },
+		{ G "/functions/ncm.usb0/dev_addr", "02:21:00:00:00:02" },
+		{ G "/functions/ncm.usb0/host_addr", "02:21:00:00:00:01" },
+		{ G "/os_desc/use", "1" },
+		{ G "/os_desc/b_vendor_code", "0xcd" },
+		{ G "/os_desc/qw_sign", "MSFT100" },
+		{ G "/functions/ncm.usb0/os_desc/interface.ncm/compatible_id", "WINNCM" },
+	};
+	u64 i;
+	k_mount("configfs", "/sys/kernel/config", "configfs");
+	for (i = 0; i < sizeof dirs / sizeof dirs[0]; i++) k_mkdir(dirs[i]);
+	for (i = 0; i < sizeof kv / sizeof kv[0]; i++) wr(kv[i][0], kv[i][1]);
+	k_symlink(G "/functions/ncm.usb0", G "/configs/c.1/ncm.usb0");
+	k_symlink(G "/functions/acm.GS0", G "/configs/c.1/acm.GS0");
+	k_symlink(G "/configs/c.1", G "/os_desc/c.1");
+	for (i = 0;; i++) {
+		long fd = k_openx(G "/UDC", 1);
+		long r = fd < 0 ? -1 : k_write(fd, UDC_NAME, sizeof UDC_NAME - 1);
+		if (fd >= 0) k_close(fd);
+		if (r == (long)(sizeof UDC_NAME - 1)) { out("gadget: NCM + ACM bound to " UDC_NAME "\n"); return; }
+		if (i == 30) out("gadget: still waiting for the UDC " UDC_NAME "\n");
+		k_sleep(1);
+	}
+}
+#endif
+
 static void run(void)
 {
 	con = k_open(CONPATH);
 	k_mount_proc();
 	k_mount("sysfs", "/sys", "sysfs");
 	k_mount("devtmpfs", "/d", "devtmpfs");
+#ifndef O1S_LEGACY_GADGET
+	if (k_fork() == 0) { gadget_setup(); k_exit(0); }
+#endif
 	memfd = k_openx(MEMPATH, 2 | 0x101000);   /* /d/ttyGS0 appears once g_serial binds */
 	page("boot setup: USB PHY + watchdogs (once)");
 	logfd = k_openc("/bootlog");
@@ -727,7 +805,10 @@ static void run(void)
 	}
 }
 
-#ifdef HOSTTEST
+#if defined(HOSTTEST) && defined(GADGET_TEST) && !defined(O1S_LEGACY_GADGET)
+/* Host-side check of the gadget setup alone (e.g. against dummy_hcd in a VM). */
+int main(void) { con = 1; gadget_setup(); return 0; }
+#elif defined(HOSTTEST)
 int main(void) { run(); return 0; }
 #else
 __attribute__((noreturn)) void _start(void) { run(); k_exit(0); for (;;) ; }

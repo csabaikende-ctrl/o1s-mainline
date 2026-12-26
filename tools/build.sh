@@ -28,7 +28,17 @@ sed -i 's|^\tphy_full();$|\t/* v17: USB PHY is brought up by the kernel driver t
 
 # 2. Build static init binary
 echo "== Building initramfs /init"
-"${CROSS_USER}gcc" -static -nostdlib -ffreestanding -fno-builtin -fno-stack-protector \
+# USB gadget: O1S_GADGET=ncm (default) sets up NCM + ACM through configfs in
+# /init, which Windows 10 2004+/11 and Linux both drive with their own
+# drivers. O1S_GADGET=cdc keeps the older built-in CDC ECM + ACM gadget,
+# which Windows has no inbox driver for.
+O1S_GADGET=${O1S_GADGET:-ncm}
+case "$O1S_GADGET" in
+  ncm) INIT_DEFS=() ;;
+  cdc) INIT_DEFS=(-DO1S_LEGACY_GADGET) ;;
+  *) echo "ERROR: O1S_GADGET must be ncm or cdc"; exit 1 ;;
+esac
+"${CROSS_USER}gcc" "${INIT_DEFS[@]}" -static -nostdlib -ffreestanding -fno-builtin -fno-stack-protector \
   -fno-tree-loop-distribute-patterns -O1 -Wall -Wl,--build-id=none \
   -o artifacts/init rootfs/init.c
 "${CROSS_USER}strip" artifacts/init
@@ -67,6 +77,12 @@ for l in \
   k=${l%%=*}; grep -q "^$k=" artifacts/o1s-base.fragment || echo "$l" >> artifacts/o1s-base.fragment
 done
 echo "CONFIG_INITRAMFS_SOURCE=\"$ROOT/artifacts/initramfs.list\"" >> artifacts/o1s-base.fragment
+if [ "$O1S_GADGET" = ncm ]; then
+  # The built-in legacy gadget would claim the UDC before /init can.
+  sed -i '/^CONFIG_USB_CDC_COMPOSITE=/d' artifacts/o1s-base.fragment
+  printf '%s\n' '# CONFIG_USB_CDC_COMPOSITE is not set' 'CONFIG_USB_CONFIGFS=y' \
+    'CONFIG_USB_CONFIGFS_NCM=y' 'CONFIG_USB_CONFIGFS_ACM=y' >> artifacts/o1s-base.fragment
+fi
 
 # 6. Verify linux/ source tree exists
 if [ ! -d "$ROOT/linux" ]; then
@@ -206,6 +222,12 @@ if [ "$CALLIOPE_OK" = 0 ]; then
 fi
 "${M[@]}" olddefconfig
 
+if [ "$O1S_GADGET" = ncm ]; then
+  for k in USB_CONFIGFS USB_CONFIGFS_NCM USB_CONFIGFS_ACM; do
+    grep -qE "^CONFIG_${k}=y" .config || { echo "FATAL: CONFIG_${k} not enabled (O1S_GADGET=ncm)"; exit 1; }
+  done
+  ! grep -qE "^CONFIG_USB_CDC_COMPOSITE=y" .config || { echo "FATAL: CONFIG_USB_CDC_COMPOSITE still on with O1S_GADGET=ncm"; exit 1; }
+fi
 for k in RUST ANDROID_BINDER_IPC_RUST; do
   grep -qE "^CONFIG_${k}=y" .config || { echo "FATAL: CONFIG_${k} not enabled (Droidloom needs Rust Binder: install rust rust-src rust-bindgen, build with KERNEL_LLVM=1; see make rustavailable)"; exit 1; }
 done
