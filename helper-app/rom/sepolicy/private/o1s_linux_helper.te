@@ -12,11 +12,13 @@ allow o1s_linux_helper { toolbox_exec system_file }:file { rx_file_perms execute
 # root (mode 0600), so a later app reusing that uid cannot write to it.
 allow o1s_linux_helper self:capability { chown fowner };
 
-# Recovery partition only (by-name symlink lookup, partition size in sysfs).
+# Recovery partition only (by-name symlink lookup). Its size comes from the
+# BLKGETSIZE64 ioctl, the only ioctl allowed on it (coredomain may not read
+# sysfs).
 allow o1s_linux_helper block_device:dir search;
 allow o1s_linux_helper block_device:lnk_file read;
 allow o1s_linux_helper recovery_block_device:blk_file rw_file_perms;
-r_dir_file(o1s_linux_helper, sysfs)
+allowxperm o1s_linux_helper recovery_block_device:blk_file ioctl BLKGETSIZE64;
 
 # /data/o1s-linux and free-space checks on /data.
 allow o1s_linux_helper system_data_root_file:dir search;

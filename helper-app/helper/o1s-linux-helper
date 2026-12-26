@@ -150,7 +150,9 @@ cmd_flash_kernel() {
 	is_boot_image "$img" || die "not an Android boot image"
 	grep -qF "$MARKER" "$img" || die "not an o1s native Linux image ($MARKER missing)"
 	size=$(stat -c %s "$img")
-	part=$(calc "$(cat "/sys/class/block/${REC##*/}/size")" '*' 512)
+	# Size from the block device itself (BLKGETSIZE64): system services may
+	# not read sysfs.
+	part=$(blockdev --getsize64 "$REC") || die "cannot read the recovery partition size"
 	gt "$size" "$part" && die "image ($size) larger than recovery ($part)"
 	if [ ! -f "$ORIG" ]; then
 		( cmd_backup ) | sed -e '/^RESULT=OK/d' -e 's/^RESULT=ERROR/INFO backup failed:/'
