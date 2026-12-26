@@ -29,6 +29,7 @@
 # Answers can be given ahead (for scripts and tests; anything unset is asked):
 #   SETUP_HOST=linux|wsl  SETUP_MODE=tethered|native  SETUP_SIZE=32G
 #   SETUP_ADDONS="denial droidloom gapps mesa"  O1S_PIN_FILE=file-with-pin
+#   SETUP_BOOT=path|adb  SETUP_RECOVERY=path|adb  SETUP_FIRMWARE=dir|adb
 #   SETUP_WIN_TETHER=windows|wsl   (set by tools/windows/setup.ps1)
 #   SETUP_YES=1   take the default for every yes/no question
 set -uo pipefail
@@ -48,13 +49,15 @@ die()  { printf '\n%ssetup: %s%s\n' "$c_r" "$*" "$c_0" >&2; exit 1; }
 
 # ---- input (from the terminal, also when stdin is a pipe) ----
 TTY=/dev/tty
-[ -r $TTY ] || TTY=/dev/stdin
+{ : < /dev/tty; } 2>/dev/null || TTY=/dev/stdin
+OUT=/dev/tty
+{ : > /dev/tty; } 2>/dev/null || OUT=/dev/stderr
 ask() { # ask VAR "question" default
-  local __v=$1 q=$2 d=${3:-} r
+  local __v=$1 __q=$2 __d=${3:-} __r
   if [ -n "${!__v:-}" ]; then return; fi
-  printf '%s%s%s%s ' "$c_b" "$q" "$c_0" "${d:+ [$d]}" > /dev/tty 2>/dev/null || printf '%s ' "$q"
-  IFS= read -r r < $TTY || r=
-  printf -v "$__v" '%s' "${r:-$d}"
+  printf '%s%s%s%s ' "$c_b" "$__q" "$c_0" "${__d:+ [$__d]}" > $OUT
+  IFS= read -r __r < $TTY || { [ -n "$__r" ] || die "no answer (input closed)"; }
+  printf -v "$__v" '%s' "${__r:-$__d}"
 }
 yesno() { # yesno "question" y|n -> exit status
   local q=$1 d=$2 r
@@ -290,10 +293,10 @@ ask_questions() {
       say "  It is used only for this build and never saved by setup."
       local p1 p2
       while :; do
-        printf '%sNew PIN:%s ' "$c_b" "$c_0" > /dev/tty; IFS= read -rs p1 < $TTY; echo > /dev/tty
+        printf '%sNew PIN:%s ' "$c_b" "$c_0" > $OUT; IFS= read -rs p1 < $TTY; echo > $OUT
         case "$p1" in ''|*[!0-9]*) say "  digits only"; continue;; esac
         [ ${#p1} -ge 4 ] && [ ${#p1} -le 16 ] || { say "  4 to 16 digits"; continue; }
-        printf '%sSame PIN again:%s ' "$c_b" "$c_0" > /dev/tty; IFS= read -rs p2 < $TTY; echo > /dev/tty
+        printf '%sSame PIN again:%s ' "$c_b" "$c_0" > $OUT; IFS= read -rs p2 < $TTY; echo > $OUT
         [ "$p1" = "$p2" ] && break
         say "  the two PINs differ, again"
       done
@@ -343,37 +346,66 @@ fw_ok() {
   done
 }
 
+is_android_img() { [ -s "$1" ] && [ "$(head -c 8 "$1" 2>/dev/null)" = "ANDROID!" ]; }
+
+# ask_img VAR "what" default: a path to an Android image, or "adb".
+ask_img() {
+  local __v=$1 what=$2 def=$3 r
+  while :; do
+    r=; ask r "Where is your stock $what? (path, or adb to copy it from the phone)" "$def"
+    r=${r/#\~/$HOME}
+    if [ "$r" = adb ]; then printf -v "$__v" adb; return; fi
+    if is_android_img "$r"; then printf -v "$__v" '%s' "$(readlink -f "$r")"; return; fi
+    if [ -e "$r" ]; then say "  $r is not an Android boot image (no ANDROID! header)"
+    else say "  no file $r"; fi
+  done
+}
+
 get_stock_files() {
   head1 "Your phone's own files (boot, recovery, firmware, sensor hub)"
-  local need=0
-  [ -s "$STOCK" ] && ok "boot image: $STOCK" || need=1
-  [ -s "$BASE" ] && ok "recovery image: $BASE" || need=1
-  fw_ok && ok "firmware: $FW_DIR" || need=1
-  [ -s artifacts/android-lhd-root/bin/lhd ] && ok "sensor hub runtime" || need=1
-  [ $need = 0 ] && return 0
-
-  say ""
-  say "  Some are missing. They come from YOUR phone (nothing proprietary is shipped)."
-  say "  Easiest: boot the phone into Lineage, turn on USB debugging and"
+  say "  These come from YOUR phone: nothing proprietary is shipped. To copy them"
+  say "  with adb, boot the phone into Lineage, turn on USB debugging and"
   say "  Developer options > Rooted debugging, and plug it in."
-  local how=${SETUP_STOCK:-}
-  choose how "Copy them from the phone with adb now, or give paths to files you already have?" adb adb paths
-  if [ "$how" = adb ]; then
-    local adb=adb
-    # In WSL the phone is on Windows' USB: use Windows' adb.exe if WSL has no USB access.
-    if [ $IS_WSL = 1 ] && command -v adb.exe >/dev/null && ! lsusb 2>/dev/null | grep -qi '04e8:'; then adb=adb.exe; fi
-    run_step pull-stock "copy boot, recovery, firmware and sensor hub files from the phone" \
-      env ADB="$adb" tools/pull-stock-files.sh all
+  local d pull=""
+  d=adb; is_android_img "$STOCK" && d=$STOCK
+  if [ -n "${SETUP_BOOT:-}" ]; then STOCK=$SETUP_BOOT; else ask_img STOCK "boot image (BOOT partition, boot.img)" "$d"; fi
+  d=adb; is_android_img "$BASE" && d=$BASE
+  if [ -n "${SETUP_RECOVERY:-}" ]; then BASE=$SETUP_RECOVERY; else ask_img BASE "recovery image (RECOVERY partition, recovery.img)" "$d"; fi
+  [ "$STOCK" = adb ] || [ "$BASE" = adb ] && pull+=" images"
+
+  if fw_ok; then ok "firmware: $FW_DIR"
   else
-    [ -s "$STOCK" ] || { ask STOCK "Path to your boot.img (BOOT partition backup)"; [ -s "$STOCK" ] || die "no file $STOCK"; }
-    [ -s "$BASE" ] || { ask BASE "Path to your recovery.img (RECOVERY partition backup)"; [ -s "$BASE" ] || die "no file $BASE"; }
-    if ! fw_ok; then
-      ask FW_DIR "Folder with the stock firmware files (vendor/firmware)"
-      fw_ok || die "firmware files missing in $FW_DIR (see firmware/README.md for the list)"
-    fi
-    [ -s artifacts/android-lhd-root/bin/lhd ] || note "no sensor hub runtime: rotation and auto-brightness stay off until you run tools/pull-stock-files.sh lhd"
-    save_answer STOCK "$STOCK"; save_answer BASE "$BASE"; save_answer FW_DIR "$FW_DIR"
+    local f=${SETUP_FIRMWARE:-}
+    while [ -z "$f" ]; do
+      ask f "Folder with the stock firmware files (vendor/firmware), or adb" adb
+      if [ "$f" != adb ]; then FW_DIR=${f/#\~/$HOME}; fw_ok || { say "  firmware files missing in $FW_DIR (list: firmware/README.md)"; f=; }; fi
+    done
+    [ "$f" = adb ] && { FW_DIR=$ROOT/artifacts/stock-firmware; pull+=" firmware"; }
   fi
+
+  if [ -s artifacts/android-lhd-root/bin/lhd ]; then ok "sensor hub runtime"
+  elif [ -n "$pull" ] || yesno "Copy the sensor hub runtime (rotation, auto-brightness) from the phone with adb?" y; then
+    pull+=" lhd"
+  else
+    note "no sensor hub runtime: rotation and auto-brightness stay off until tools/pull-stock-files.sh lhd"
+  fi
+
+  if [ -n "$pull" ]; then
+    local adb=adb
+    # In WSL the phone is on Windows' USB: use Windows' adb.exe unless WSL sees it.
+    if [ $IS_WSL = 1 ] && command -v adb.exe >/dev/null && ! lsusb 2>/dev/null | grep -qi '04e8:'; then adb=adb.exe; fi
+    local part
+    for part in $pull; do
+      run_step "pull-$part" "copy $part from the phone (adb)" env ADB="$adb" tools/pull-stock-files.sh "$part"
+    done
+    [ "$STOCK" = adb ] && STOCK=$ROOT/reference/boot-lineage.img
+    [ "$BASE" = adb ] && BASE=$ROOT/reference/recovery-lineage.img
+  fi
+  is_android_img "$STOCK" || die "boot image $STOCK is missing or not an Android image"
+  is_android_img "$BASE" || die "recovery image $BASE is missing or not an Android image"
+  ok "boot image: $STOCK"
+  ok "recovery image: $BASE"
+  save_answer STOCK "$STOCK"; save_answer BASE "$BASE"; save_answer FW_DIR "$FW_DIR"
 }
 
 # ===================================================================
