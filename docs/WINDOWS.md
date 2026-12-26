@@ -27,6 +27,28 @@ usbipd → WSL, and a dropped USB link froze the phone.
 > for the phone) and real hardware commands. The build commands through WSL
 > were not run either. Please report how it goes.
 
+## Easiest: `setup.ps1` does all of it
+
+In PowerShell **as administrator**, from the repo (or from a downloaded copy of
+`tools\windows\setup.ps1`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\windows\setup.ps1
+```
+
+It turns on the Windows features for WSL (restart once when it says so, then run
+it again), installs WSL from Microsoft (its signature is checked), the Arch Linux
+WSL distribution, adb, the OpenSSH client, and Python (tethering from Windows) or
+usbipd-win (tethering through WSL). Then it clones the repo inside WSL and runs
+`tools/setup.sh` there, which asks the rest and builds everything. At the end it
+copies the phone SSH key to Windows, copies the root image to `C:\o1s` for the
+tethered boot, and prints the next steps. Running it again continues where it
+stopped.
+
+Tested in a Windows Server 2025 VM up to installing WSL and Arch; the build part
+inside WSL could not be run there (the test VM was too small), so a first real
+run may still hit problems. The manual steps below do the same by hand.
+
 ## What you need
 
 - Windows 10 version 2004 or newer, or Windows 11
@@ -138,6 +160,13 @@ The SSH key, once (asks the phone user's PIN):
 
 ```powershell
 .\tools\windows\o1s.ps1 setup-key
+```
+
+After the first Linux boot, `finish` does the key plus the sensor hub, thermal
+throttling and Bluetooth address installers in one go:
+
+```powershell
+.\tools\windows\o1s.ps1 finish
 ```
 
 Then for example:

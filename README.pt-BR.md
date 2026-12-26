@@ -77,6 +77,35 @@ selekt.wrx). Um caminho nativo no Windows para o boot tethered e todos os comand
 aparelho, sem WSL nem usbipd, foi testado numa máquina virtual Windows mas
 **ainda não num PC de verdade com o aparelho de verdade**: veja [`docs/pt-BR/WINDOWS.md`](docs/pt-BR/WINDOWS.md).
 
+## Configuração com um comando
+
+`tools/setup.sh` faz a compilação inteira no Linux ou no WSL: verifica o PC e
+corrige o que der (pacotes, chaves do pacman, emulação ARM64, systemd no WSL),
+pergunta tudo no começo (Linux ou WSL, seu PIN, tethered ou nativo, tamanho do
+armazenamento, onde estão seus `boot.img` e `recovery.img` originais, extras),
+copia do seu próprio aparelho o que precisa via adb, compila o kernel, o
+recovery e a imagem raiz e diz o que gravar. Pode ser interrompido e rodado de
+novo.
+
+```bash
+git clone https://github.com/csabaikende-ctrl/o1s-mainline.git
+cd o1s-mainline
+tools/setup.sh
+```
+
+No Windows, rode `tools\windows\setup.ps1` no PowerShell como administrador:
+ele instala o WSL2, o Arch Linux, o adb, o cliente OpenSSH e o Python ou o
+usbipd-win, e depois roda o `setup.sh` dentro do WSL (veja
+[`docs/pt-BR/WINDOWS.md`](docs/pt-BR/WINDOWS.md)). Depois do primeiro boot do
+Linux no aparelho, `tools/setup.sh finish` (ou `o1s.ps1 finish`) instala o sensor
+hub, o controle térmico e o serviço de endereço Bluetooth.
+
+> **Status:** novo e só em parte testado. As perguntas, a checagem das imagens e
+> o download assinado do Arch Linux ARM foram testados; o `setup.ps1` foi testado
+> numa VM com Windows Server 2025 até instalar o WSL e o Arch. Uma execução
+> completa, de um PC limpo até o aparelho dando boot, ainda não foi feita. Os
+> passos manuais abaixo continuam funcionando.
+
 ## Compilando
 
 ```bash

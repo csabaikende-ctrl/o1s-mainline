@@ -30,6 +30,29 @@ aparelho → Windows → usbipd → WSL, e uma queda no link USB congelava o apa
 > de porta serial para o aparelho) e comandos no hardware de verdade. Os comandos
 > de build pelo WSL também não foram rodados. Por favor, conte como foi.
 
+## O mais fácil: o `setup.ps1` faz tudo
+
+No PowerShell **como administrador**, a partir do repositório (ou de uma cópia
+baixada de `tools\windows\setup.ps1`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\windows\setup.ps1
+```
+
+Ele liga os recursos do Windows para o WSL (reinicie uma vez quando ele pedir e
+rode de novo), instala o WSL da Microsoft (a assinatura é conferida), a
+distribuição Arch Linux do WSL, o adb, o cliente OpenSSH e o Python (tethered
+pelo Windows) ou o usbipd-win (tethered pelo WSL). Depois clona o repositório
+dentro do WSL e roda lá o `tools/setup.sh`, que pergunta o resto e compila tudo.
+No fim copia a chave SSH do aparelho para o Windows, copia a imagem raiz para
+`C:\o1s` para o boot tethered e mostra os próximos passos. Rodar de novo
+continua de onde parou.
+
+Testado numa VM com Windows Server 2025 até instalar o WSL e o Arch; a parte da
+compilação dentro do WSL não deu para rodar lá (a VM de teste era pequena
+demais), então a primeira execução real ainda pode encontrar problemas. Os
+passos manuais abaixo fazem o mesmo à mão.
+
 ## O que você precisa
 
 - Windows 10 versão 2004 ou mais novo, ou Windows 11
@@ -145,6 +168,13 @@ A chave SSH, uma vez (pede o PIN do usuário do aparelho):
 
 ```powershell
 .\tools\windows\o1s.ps1 setup-key
+```
+
+Depois do primeiro boot do Linux, o `finish` faz a chave e os instaladores do
+sensor hub, do controle térmico e do endereço Bluetooth de uma vez:
+
+```powershell
+.\tools\windows\o1s.ps1 finish
 ```
 
 Depois, por exemplo:

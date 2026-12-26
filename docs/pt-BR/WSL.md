@@ -87,6 +87,10 @@ Se o `pacman` reclamar de chaves ou assinaturas, rode
 muitas vezes mais lentos, e permissões de arquivo e links simbólicos quebram
 lá.
 
+> **Atalho:** `tools/setup.sh` dentro do WSL (ou `tools\windows\setup.ps1` pelo
+> Windows) faz as seções 2 e 3 por você: pacotes, chaves do pacman, systemd, suas
+> imagens originais, a compilação. Veja "Configuração com um comando" no README.
+
 ## 3. Compilando (WSL)
 
 Instale as ferramentas de build (Arch):

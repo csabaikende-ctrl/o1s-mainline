@@ -86,6 +86,10 @@ If `pacman` complains about keys or signatures, run
 under `/mnt/c/...`. Builds on Windows drives are many times slower, and file
 modes and symlinks break there.
 
+> **Shortcut:** `tools/setup.sh` inside WSL (or `tools\windows\setup.ps1` from
+> Windows) does sections 2 and 3 for you: packages, pacman keys, systemd, your
+> stock images, the build. See the README's "One-command setup".
+
 ## 3. Building (WSL)
 
 Install the build tools (Arch):

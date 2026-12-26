@@ -38,7 +38,10 @@ param(
     [string]$ImageDir = 'C:\o1s',
     [ValidateSet('', 'windows', 'wsl')][string]$Tether = ''
 )
-$ErrorActionPreference = 'Stop'
+# Native programs are judged by their exit codes: with 'Stop', Windows
+# PowerShell 5.1 turns any stderr line of a native program into a fatal error.
+# Cmdlets that must not fail get -ErrorAction Stop.
+$ErrorActionPreference = 'Continue'
 # wsl.exe prints UTF-16 unless told otherwise.
 $env:WSL_UTF8 = '1'
 
@@ -90,11 +93,11 @@ function Add-UserPath([string]$dir) {
 # Download over HTTPS from a fixed official URL into a fresh folder.
 function Get-Download([string]$url, [string]$name) {
     $d = Join-Path ([IO.Path]::GetTempPath()) ('o1s-dl-' + [Guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Path $d | Out-Null
+    New-Item -ItemType Directory -Path $d -ErrorAction Stop | Out-Null
     $f = Join-Path $d $name
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = 'SilentlyContinue'
-    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $f
+    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $f -ErrorAction Stop
     return $f
 }
 
@@ -110,17 +113,50 @@ if ($free -lt 60) { Note "only $free GB free on $env:SystemDrive; the WSL build 
 
 # ---------------------------------------------------------------- WSL
 Head 'WSL2'
-$wslOk = $false
-if (Have wsl.exe) {
+function Test-Wsl {
+    if (-not (Have wsl.exe)) { return $false }
     & wsl.exe --status *> $null
-    $wslOk = ($LASTEXITCODE -eq 0)
+    return ($LASTEXITCODE -eq 0)
 }
-if (-not $wslOk) {
-    Note 'installing WSL (from Microsoft)'
-    & wsl.exe --install --no-distribution
-    Say ''
-    Say 'WSL was installed. Restart Windows, then run setup.ps1 again (it continues).'
-    exit 3
+if (-not (Test-Wsl)) {
+    $restart = $false
+    foreach ($f in 'Microsoft-Windows-Subsystem-Linux', 'VirtualMachinePlatform') {
+        $st = (Get-WindowsOptionalFeature -Online -FeatureName $f -ErrorAction Stop).State
+        if ($st -ne 'Enabled') {
+            Note "turning on the Windows feature $f"
+            $r = Enable-WindowsOptionalFeature -Online -FeatureName $f -All -NoRestart -ErrorAction Stop
+            if ($r.RestartNeeded) { $restart = $true }
+        }
+    }
+    if ($restart) {
+        Say ''
+        Say 'Windows features for WSL were turned on. Restart Windows, then run setup.ps1 again (it continues).'
+        exit 3
+    }
+    if (-not (Test-Wsl)) {
+        Note 'installing WSL'
+        & wsl.exe --install --no-distribution *> $null
+    }
+    if (-not (Test-Wsl)) {
+        # The inbox wsl.exe cannot always install WSL itself (for example over
+        # SSH or on Windows Server): use Microsoft's own WSL package instead.
+        Note 'installing the WSL package from github.com/microsoft/WSL'
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $rel = Invoke-RestMethod -UseBasicParsing -Uri 'https://api.github.com/repos/microsoft/WSL/releases/latest' -ErrorAction Stop
+        $asset = $rel.assets | Where-Object { $_.name -match '^wsl\.[0-9.]+\.x64\.msi$' } | Select-Object -First 1
+        if (-not $asset -or $asset.browser_download_url -notlike 'https://github.com/microsoft/WSL/releases/download/*') { Fail 'no WSL x64 package in the latest microsoft/WSL release' }
+        $msi = Get-Download $asset.browser_download_url $asset.name
+        $sig = Get-AuthenticodeSignature -LiteralPath $msi
+        if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+            Fail "the WSL package is not signed by Microsoft ($($sig.Status)); not installing it"
+        }
+        $p = Start-Process -Wait -PassThru -FilePath msiexec.exe -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart'
+        Remove-Item -LiteralPath (Split-Path -Parent $msi) -Recurse -Force
+        if ($p.ExitCode -eq 3010) { Say ''; Say 'WSL was installed. Restart Windows, then run setup.ps1 again (it continues).'; exit 3 }
+        if ($p.ExitCode -ne 0) { Fail "the WSL package install failed (msiexec exit $($p.ExitCode))" }
+        $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+    }
+    if (-not (Test-Wsl)) { Fail 'WSL still does not work (wsl --status fails). Restart Windows and run setup.ps1 again.' }
 }
 & wsl.exe --update *> $null
 & wsl.exe --set-default-version 2 *> $null
@@ -129,7 +165,8 @@ Ok 'WSL2 installed and up to date'
 if ((Get-Distros) -notcontains $Distro) {
     Note "installing the $Distro WSL distribution (from Microsoft's WSL catalog)"
     & wsl.exe --install -d $Distro --no-launch
-    if ($LASTEXITCODE -ne 0) { Fail "installing $Distro failed (see above)" }
+    # "already exists" after an interrupted earlier run: fine if it is listed now.
+    if ($LASTEXITCODE -ne 0 -and (Get-Distros) -notcontains $Distro) { Fail "installing $Distro failed (see above)" }
     if ((Get-Distros) -notcontains $Distro) {
         # Older WSL registers the distribution on its first start.
         & wsl.exe -d $Distro -u root -e true
@@ -169,7 +206,7 @@ if (-not $Tether) { $Tether = Ask-Choice 'Tether from Windows or through WSL?' '
 $cap = Get-WindowsCapability -Online | Where-Object { $_.Name -like 'OpenSSH.Client*' } | Select-Object -First 1
 if ($cap -and $cap.State -ne 'Installed') {
     Note 'installing the OpenSSH client'
-    Add-WindowsCapability -Online -Name $cap.Name | Out-Null
+    Add-WindowsCapability -Online -Name $cap.Name -ErrorAction Stop | Out-Null
 }
 if (-not (Have ssh)) { Add-UserPath "$env:WINDIR\System32\OpenSSH" }
 if (-not (Have ssh)) { Fail 'the OpenSSH client is still missing (Settings > System > Optional features > OpenSSH Client)' }
@@ -183,7 +220,7 @@ if (-not (Have adb.exe)) {
         Note 'installing Android platform-tools (adb) from Google'
         $z = Get-Download 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' 'platform-tools.zip'
         New-Item -ItemType Directory -Force -Path $ImageDir | Out-Null
-        Expand-Archive -LiteralPath $z -DestinationPath $ImageDir -Force
+        Expand-Archive -LiteralPath $z -DestinationPath $ImageDir -Force -ErrorAction Stop
         Remove-Item -LiteralPath (Split-Path -Parent $z) -Recurse -Force
         Add-UserPath $pt
     }

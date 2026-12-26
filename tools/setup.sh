@@ -118,7 +118,7 @@ run_step() {
 IS_WSL=0; grep -qi microsoft /proc/version 2>/dev/null && IS_WSL=1
 
 PKGS=(base-devel git clang lld llvm aarch64-linux-gnu-gcc dtc python bc cpio kmod
-      libelf openssl pahole perl libarchive xz lz4 curl e2fsprogs
+      libelf openssl pahole perl libarchive xz lz4 curl gnupg e2fsprogs
       qemu-img qemu-user-static qemu-user-static-binfmt arch-install-scripts
       rust rust-src rust-bindgen android-tools openssh nftables iproute2 usbutils)
 
@@ -309,7 +309,12 @@ ask_questions() {
 # ===================================================================
 # sources
 # ===================================================================
-ALARM_URL=https://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz
+# os.archlinuxarm.org's HTTPS certificate does not match its name, so the
+# download is trusted through the tarball's GPG signature instead, checked
+# against the Arch Linux ARM Build System key pinned by fingerprint.
+ALARM_URLS="https://fl.us.mirror.archlinuxarm.org/os http://os.archlinuxarm.org/os"
+ALARM_NAME=ArchLinuxARM-aarch64-latest.tar.gz
+ALARM_KEY=68B3537F39A313B3E574D06777193F152BDBE6A6
 ALARM_TAR=${ALARM_TAR:-$ROOT/../sources/alarm/ArchLinuxARM-aarch64-latest.tar.gz}
 STOCK=${STOCK:-$ROOT/reference/boot-lineage.img}
 BASE=${BASE:-$ROOT/reference/recovery-lineage.img}
@@ -326,16 +331,34 @@ step_kernel_source() {
   tools/apply-kernel-patches.sh
 }
 
+alarm_verify() { # alarm_verify <tarball>: good signature by the pinned key
+  local g out
+  g=$(mktemp -d); chmod 700 "$g"
+  GNUPGHOME=$g gpg -q --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$ALARM_KEY" >/dev/null 2>&1 \
+    || GNUPGHOME=$g gpg -q --batch --keyserver hkps://keys.openpgp.org --recv-keys "$ALARM_KEY" >/dev/null 2>&1
+  out=$(GNUPGHOME=$g gpg --batch --status-fd 1 --verify "$1.sig" "$1" 2>/dev/null)
+  rm -rf "$g"
+  # VALIDSIG's last field is the primary key fingerprint.
+  printf '%s\n' "$out" | awk -v k="$ALARM_KEY" '$2=="VALIDSIG" && $NF==k {f=1} END {exit !f}'
+}
+
 step_alarm() {
   set -e
   mkdir -p "$(dirname "$ALARM_TAR")"
-  if [ -s "$ALARM_TAR" ] && [ -s "$ALARM_TAR.md5" ] && (cd "$(dirname "$ALARM_TAR")" && md5sum -c --quiet "$(basename "$ALARM_TAR").md5"); then
-    echo "Arch Linux ARM tarball already here and verified"; return 0
+  if [ -s "$ALARM_TAR" ] && [ -s "$ALARM_TAR.sig" ] && alarm_verify "$ALARM_TAR"; then
+    echo "Arch Linux ARM tarball already here, signature good"; return 0
   fi
-  curl -fL --proto '=https' --retry 3 -o "$ALARM_TAR.part" "$ALARM_URL"
-  curl -fsSL --proto '=https' --retry 3 -o "$ALARM_TAR.md5" "$ALARM_URL.md5"
-  mv "$ALARM_TAR.part" "$ALARM_TAR"
-  (cd "$(dirname "$ALARM_TAR")" && md5sum -c "$(basename "$ALARM_TAR").md5")
+  local u
+  for u in $ALARM_URLS; do
+    echo "downloading from $u"
+    curl -fL --retry 3 -o "$ALARM_TAR.part" "$u/$ALARM_NAME" || continue
+    curl -fsSL --retry 3 -o "$ALARM_TAR.sig" "$u/$ALARM_NAME.sig" || continue
+    mv "$ALARM_TAR.part" "$ALARM_TAR"
+    if alarm_verify "$ALARM_TAR"; then echo "signature good (Arch Linux ARM Build System, $ALARM_KEY)"; return 0; fi
+    echo "BAD or missing signature from $u: deleting the download"
+    rm -f "$ALARM_TAR" "$ALARM_TAR.sig"
+  done
+  echo "could not get a correctly signed Arch Linux ARM tarball"; return 1
 }
 
 fw_ok() {
@@ -445,7 +468,7 @@ do_build() {
   else
     run_step recovery-native "native recovery image" env BASE="$BASE" O1S_ROOT=data tools/build-recovery.sh
   fi
-  run_step alarm "download Arch Linux ARM (checked)" step_alarm
+  run_step alarm "download Arch Linux ARM (signature checked)" step_alarm
   run_step rootfs "root image: Arch Linux ARM + Phosh (about 1 hour)" step_rootfs
   if has_addon denial; then run_step denial "add Denial" as_root "$ROOT/tools/add-denial.sh"; fi
   if has_addon droidloom; then

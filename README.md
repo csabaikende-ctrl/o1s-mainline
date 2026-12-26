@@ -75,6 +75,32 @@ for tethered boot and every phone command, without WSL or usbipd, has been
 tested in a Windows virtual machine but **not yet on a real PC with a real
 phone**: see [`docs/WINDOWS.md`](docs/WINDOWS.md).
 
+## One-command setup
+
+`tools/setup.sh` does the whole build on Linux or in WSL: it checks the PC and
+fixes what it can (packages, pacman keys, ARM64 emulation, systemd in WSL), asks
+everything up front (Linux or WSL, your PIN, tethered or native, storage size,
+where your stock `boot.img` and `recovery.img` are, add-ons), copies what it
+needs from your own phone with adb, builds the kernel, recovery and root image,
+and tells you what to flash. It can be stopped and started again.
+
+```bash
+git clone https://github.com/csabaikende-ctrl/o1s-mainline.git
+cd o1s-mainline
+tools/setup.sh
+```
+
+On Windows, run `tools\windows\setup.ps1` in PowerShell as administrator: it
+installs WSL2, Arch Linux, adb, the OpenSSH client and Python or usbipd-win, then
+runs `setup.sh` inside WSL (see [`docs/WINDOWS.md`](docs/WINDOWS.md)). After the
+phone's first Linux boot, `tools/setup.sh finish` (or `o1s.ps1 finish`) installs
+the sensor hub, thermal throttling and the Bluetooth address service.
+
+> **Status:** new and only partly tested. The questions, the image checks and
+> the signed Arch Linux ARM download were tested; `setup.ps1` was tested in a
+> Windows Server 2025 VM up to installing WSL and Arch. A full run from a clean
+> PC to a booted phone has not been done yet. The manual steps below still work.
+
 ## Building
 
 ```bash
