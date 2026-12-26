@@ -318,10 +318,15 @@ $mode = if ($answers -match 'SETUP_MODE=native') { 'native' } else { 'tethered' 
 $o1s = "\\wsl.localhost\$Distro$($repoLin -replace '/', '\')\tools\windows\o1s.ps1"
 if ($mode -eq 'tethered' -and $Tether -eq 'windows') {
     $img = Join-Path $ImageDir 'rootfs-o1s.img'
+    $src = "\\wsl.localhost\$Distro$($repoLin -replace '/', '\')\artifacts\rootfs-o1s.img"
+    if ((Test-Path -LiteralPath $img) -and (Test-Path -LiteralPath $src) -and
+        (Get-Item -LiteralPath $src).LastWriteTime -gt (Get-Item -LiteralPath $img).LastWriteTime) {
+        # Never replaced silently: the overlay next to it holds the phone's changes.
+        Note "the image in WSL is newer than $img. To use the new one, delete $img and its .ovl.idx/.ovl.dat files (the phone's changes in them are lost), then run setup.ps1 again."
+    }
     if (-not (Test-Path -LiteralPath $img)) {
         Note "copying the root image to $img (sparse; only the used part takes space)"
         New-Item -ItemType Directory -Force -Path $ImageDir | Out-Null
-        $src = "\\wsl.localhost\$Distro$($repoLin -replace '/', '\')\artifacts\rootfs-o1s.img"
         & powershell -NoProfile -ExecutionPolicy Bypass -File $o1s image-import $src $img
         if ($LASTEXITCODE -ne 0) { Fail 'copying the root image failed' }
     }

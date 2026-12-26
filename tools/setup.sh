@@ -86,6 +86,7 @@ save_answer() { # save_answer KEY VALUE (never the PIN)
   local k=$1 v=$2
   touch "$ANS"; sed -i "/^$k=/d" "$ANS"; printf '%s=%q\n' "$k" "$v" >> "$ANS"
 }
+if [ "${1:-}" = --reset ]; then rm -f "$ST"/done.* "$ANS"; say "forgot all answers and finished steps"; shift; fi
 [ -f "$ANS" ] && . "$ANS"
 
 done_mark() { [ -f "$ST/done.$1" ]; }
@@ -209,7 +210,7 @@ host_check() {
       note "installing what the check asked for: $more"
       # shellcheck disable=SC2086
       as_root pacman -S --needed --noconfirm $more
-      as_root "$ROOT/tools/check-host.sh" | tee "$LOGS/check-host.log"
+      as_root env CROSS_USER="${CROSS_USER:-aarch64-linux-gnu-}" "$ROOT/tools/check-host.sh" | tee "$LOGS/check-host.log"
     fi
     grep -Eq "$blocking" "$LOGS/check-host.log" && die "the host check still fails (above). Fix those lines and run tools/setup.sh again."
   fi
@@ -293,10 +294,10 @@ ask_questions() {
       say "  It is used only for this build and never saved by setup."
       local p1 p2
       while :; do
-        printf '%sNew PIN:%s ' "$c_b" "$c_0" > $OUT; IFS= read -rs p1 < $TTY; echo > $OUT
+        printf '%sNew PIN:%s ' "$c_b" "$c_0" > $OUT; IFS= read -rs p1 < $TTY || die "no PIN given (input closed)"; echo > $OUT
         case "$p1" in ''|*[!0-9]*) say "  digits only"; continue;; esac
         [ ${#p1} -ge 4 ] && [ ${#p1} -le 16 ] || { say "  4 to 16 digits"; continue; }
-        printf '%sSame PIN again:%s ' "$c_b" "$c_0" > $OUT; IFS= read -rs p2 < $TTY; echo > $OUT
+        printf '%sSame PIN again:%s ' "$c_b" "$c_0" > $OUT; IFS= read -rs p2 < $TTY || die "no PIN given (input closed)"; echo > $OUT
         [ "$p1" = "$p2" ] && break
         say "  the two PINs differ, again"
       done
@@ -546,9 +547,6 @@ do_finish() {
 }
 
 # ===================================================================
-case "${1:-}" in
-  --reset) rm -f "$ST"/done.* "$ANS"; say "forgot all answers and finished steps"; shift ;;
-esac
 case "${1:-}" in
   finish) do_finish; exit 0 ;;
   check) check_and_fix_pc; host_check; exit 0 ;;
