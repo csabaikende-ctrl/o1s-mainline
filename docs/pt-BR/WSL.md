@@ -6,7 +6,7 @@ Os scripts de build e de tether em `tools/` são scripts bash para Linux. No
 Windows, eles rodam dentro do WSL2 (Subsistema do Windows para Linux), que é
 um kernel Linux de verdade numa VM leve.
 
-> **Status:** testado por um usuário (12/2026): o build funciona e o aparelho dá
+> **Status:** testado por selekt.wrx (12/2026): o build funciona e o aparelho dá
 > boot tethered, mas o link USB do usbipd caía várias vezes e congelava o aparelho.
 > Estes passos vêm do que os scripts precisam e
 > da config do kernel WSL2 da Microsoft (`linux-msft-wsl-6.18.y`), que tem
