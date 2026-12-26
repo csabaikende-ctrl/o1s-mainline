@@ -9,11 +9,10 @@ disco raiz.
 Isso substitui o caminho pelo usbipd, em que toda leitura de disco passava por
 aparelho → Windows → usbipd → WSL, e uma queda no link USB congelava o aparelho.
 
-> **Status:** até agora testado em máquinas virtuais no Linux: o gadget USB num
-> controlador USB virtual, e o servidor de disco dando boot no sistema ARM
-> completo a partir dele no QEMU. O script PowerShell ainda não rodou no
-> Windows, e o primeiro teste num S21 + PC com Windows de verdade ainda está por
-> vir. Por favor, conte como foi.
+> **Status: ainda não testado no Windows.** Nada nesta página rodou num PC com
+> Windows até agora. Só partes foram verificadas, no Linux: o novo gadget USB
+> do aparelho num controlador USB virtual, e o servidor de disco dando boot no
+> sistema raiz ARM a partir dele no QEMU. Por favor, conte como foi.
 
 ## O que você precisa
 

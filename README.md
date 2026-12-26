@@ -70,9 +70,9 @@ and sharing an image: [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md).
 
 **On Windows:** flashing works with Brokkr's Windows build, and the native
 install needs no PC afterwards. Building needs Linux, which works in WSL2 (see
-[`docs/WSL.md`](docs/WSL.md), tested by a user). Tethered boot can run from
-Windows itself, without WSL or usbipd: see [`docs/WINDOWS.md`](docs/WINDOWS.md)
-(tested in VMs, not yet on a real PC).
+[`docs/WSL.md`](docs/WSL.md), tested by a user). A native Windows route
+for tethered boot, without WSL or usbipd, is written but **not yet tested on
+Windows**: see [`docs/WINDOWS.md`](docs/WINDOWS.md).
 
 ## Building
 

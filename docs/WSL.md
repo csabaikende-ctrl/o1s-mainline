@@ -6,7 +6,9 @@ The build and tether scripts in `tools/` are Linux bash scripts. On Windows
 they run inside WSL2 (Windows Subsystem for Linux), which is a real Linux
 kernel in a light VM.
 
-> **Status: not tested yet.** These steps come from what the scripts need and
+> **Status:** tested by one user (2026-12): the build works and the phone boots
+> tethered, but the usbipd USB link kept dropping and freezing the phone.
+> These steps come from what the scripts need and
 > from Microsoft's WSL2 kernel config (`linux-msft-wsl-6.18.y`), which has
 > `cdc_ncm`, `cdc_ether`, `nbd`, USB/IP and nftables built as modules. Please
 > report what worked and what didn't.

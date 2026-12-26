@@ -8,10 +8,10 @@ with its own driver, and a small Python program serves the root disk.
 This replaces the usbipd route, where every disk read went phone → Windows →
 usbipd → WSL, and a dropped USB link froze the phone.
 
-> **Status:** tested so far in virtual machines on Linux: the USB gadget against
-> a virtual USB controller, and the disk server by booting the full ARM system
-> from it in QEMU. The PowerShell script has not run on Windows yet, and the
-> first run on a real S21 + Windows PC is still to come. Please report how it goes.
+> **Status: not tested on Windows yet.** Nothing on this page has run on a
+> Windows PC so far. Only parts were checked, on Linux: the phone's new USB
+> gadget against a virtual USB controller, and the disk server by booting the
+> ARM root filesystem from it in QEMU. Please report how it goes.
 
 ## What you need
 
