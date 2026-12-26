@@ -3,16 +3,7 @@
 #   run-cam-probe.sh          read-only dump, changes nothing
 #   run-cam-probe.sh apply    power the sensor, read its ID, restore everything
 set -euo pipefail
-HERE=$(cd "$(dirname "$0")" && pwd)
-KEY=~/.ssh/o1s_phone
-PHONE=user@10.21.0.2
+. "$(dirname "$0")/../lib/phone.sh"
 APPLY=0
 [ "${1:-}" = apply ] && APPLY=1
-
-scp -q -i "$KEY" "$HERE/o1s_cam_probe.ko" "$PHONE:/tmp/o1s_cam_probe.ko"
-ssh -t -i "$KEY" "$PHONE" "sudo sh -c '
-  rmmod o1s_cam_probe 2>/dev/null
-  insmod /tmp/o1s_cam_probe.ko apply=$APPLY; echo \"insmod exit \$?\"
-  rmmod o1s_cam_probe 2>/dev/null
-  dmesg | grep o1s-cam | tail -25
-'"
+phone_run --sudo --file "$O1S_TOOLS/camera/o1s_cam_probe.ko" cam-probe.sh "$APPLY"

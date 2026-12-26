@@ -7,11 +7,5 @@
 #     ExecCondition, which needed tty7 and could make Denial fail at the STDIN
 #     step when Phosh's check held the tty, dropping the phone to Phosh.
 set -euo pipefail
-PHONE=${PHONE:-user@10.21.0.2}
-KEY=(-i "$HOME/.ssh/o1s_phone" -o IdentitiesOnly=yes)
-D=$(cd "$(dirname "$0")" && pwd)
-scp -q "${KEY[@]}" "$D/shell-select-payload.sh" "$PHONE:/tmp/shell-select-payload.sh"
-ssh -t "${KEY[@]}" "$PHONE" 'U=/etc/systemd/system/denial-o1s.service
-sudo sh -c "sed -i \"s/^Conflicts=getty@tty7.service phosh.service\$/Conflicts=getty@tty7.service/\" $U &&
-bash /tmp/shell-select-payload.sh / && systemctl daemon-reload && rm -f /tmp/shell-select-payload.sh" &&
-grep "^Conflicts" $U && systemctl cat denial-o1s phosh --no-pager | grep -E "ConditionPathExists=/run/o1s-shell|ExecCondition" && echo fixed'
+. "$(dirname "$0")/../lib/phone.sh"
+phone_run --sudo --file "$O1S_TOOLS/shell-fix/shell-select-payload.sh" shell-fix.sh
