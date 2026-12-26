@@ -359,7 +359,15 @@ RestartSec=5
 WantedBy=graphical-session.target
 WV
   ln -sf ../wayvnc.service $H/.config/systemd/user/graphical-session.target.wants/wayvnc.service
-  ch "chown -R '$O1S_USER:$O1S_USER' /home/$O1S_USER/.config"
+  # Give the home folder back to the user from the host side, by number: the
+  # files above were created by root, and a chown run inside the emulated
+  # chroot was seen leaving directories owned by root (WSL build), which made
+  # Denial fail to write ~/.config/denial. Then check that nothing was missed.
+  UIDGID=$(awk -F: -v u="$O1S_USER" '$1==u{print $3":"$4}' "$R/etc/passwd")
+  [ -n "$UIDGID" ] || fail "no passwd entry for $O1S_USER"
+  chown -R "$UIDGID" "$H"
+  LEFT=$(find "$H" ! -uid "${UIDGID%%:*}" -print -quit)
+  [ -z "$LEFT" ] || fail "$LEFT is still not owned by $O1S_USER"
   ch 'systemctl set-default graphical.target; systemctl enable phosh.service; systemctl disable gdm.service 2>/dev/null || true'
 fi
 
