@@ -230,7 +230,8 @@ scripts/kconfig/merge_config.sh -m .config \
   ../kernel/config/t2s-abox2100.fragment \
   ../kernel/config/o1s-phosh.fragment \
   ../kernel/config/o1s-rebootmode.fragment \
-  ../kernel/config/o1s-haptics.fragment
+  ../kernel/config/o1s-haptics.fragment \
+  ../kernel/config/o1s-gaming.fragment
 # The fragments build the ABOX DSP firmware into the kernel from ../firmware.
 # It is Samsung's and not shipped: without all four files, leave it out of the
 # kernel; the ABOX module then loads it from the root image's /usr/lib/firmware

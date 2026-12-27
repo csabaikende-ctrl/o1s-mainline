@@ -1,0 +1,43 @@
+diff --git a/drivers/clocksource/arm_arch_timer.c b/drivers/clocksource/arm_arch_timer.c
+index cc9a8b3990..ed3aea6ad1 100644
+--- a/drivers/clocksource/arm_arch_timer.c
++++ b/drivers/clocksource/arm_arch_timer.c
+@@ -58,6 +58,15 @@ static bool arch_timer_c3stop __ro_after_init;
+ static bool arch_counter_suspend_stop __ro_after_init;
+ static enum vdso_clock_mode vdso_default = VDSO_CLOCKMODE_ARCHTIMER;
+ 
++/*
++ * Firmware left CNTFRQ_EL0 at zero and the rate came from the DT
++ * "clock-frequency" property. EL0 software that reads CNTFRQ_EL0 directly
++ * (Wine's wineboot, FEX-Emu) then sees 0 and misbehaves. When set, EL0
++ * counter access is trapped so the kernel's CNTFRQ/CNTVCT emulation in
++ * traps.c returns the DT rate; the vDSO falls back to the syscall path.
++ */
++static bool arch_timer_trap_el0_cntfrq;
++
+ static cpumask_t evtstrm_available = CPU_MASK_NONE;
+ static bool evtstrm_enable __ro_after_init = IS_ENABLED(CONFIG_ARM_ARCH_TIMER_EVTSTREAM);
+ 
+@@ -795,6 +804,9 @@ static void arch_counter_set_user_access(void)
+ 	 */
+ 	if (arch_timer_this_cpu_has_cntvct_wa())
+ 		pr_info("CPU%d: Trapping CNTVCT access\n", smp_processor_id());
++	else if (arch_timer_trap_el0_cntfrq)
++		pr_debug("CPU%d: Trapping CNTVCT/CNTFRQ access (CNTFRQ unset)\n",
++			 smp_processor_id());
+ 	else
+ 		cntkctl |= ARCH_TIMER_USR_VCT_ACCESS_EN;
+ 
+@@ -865,6 +877,12 @@ static void __init arch_timer_of_configure_rate(u32 rate, struct device_node *np
+ 
+ 	if (of_property_read_u32(np, "clock-frequency", &arch_timer_rate))
+ 		arch_timer_rate = rate;
++	else if (!rate && arch_timer_rate) {
++		arch_timer_trap_el0_cntfrq = true;
++		vdso_default = VDSO_CLOCKMODE_NONE;
++		pr_warn("CNTFRQ_EL0 is not programmed by firmware; emulating EL0 reads with %u Hz\n",
++			arch_timer_rate);
++	}
+ 
+ 	/* Check the timer frequency. */
+ 	if (validate_timer_rate())

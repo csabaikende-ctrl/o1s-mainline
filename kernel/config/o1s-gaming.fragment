@@ -1,0 +1,6 @@
+# o1s game controllers: Xbox Wireless Controller over Bluetooth (with the
+# descriptor fix in patches/0010), hidraw for Steam Input, and battery level.
+CONFIG_HIDRAW=y
+CONFIG_HID_MICROSOFT=y
+CONFIG_HID_NINTENDO=m
+CONFIG_HID_BATTERY_STRENGTH=y
