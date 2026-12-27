@@ -3,7 +3,7 @@
 set -euo pipefail
 W=$HOME/mesa-g78-x11; cd "$W"
 NEED=""; for p in python-ply byacc flex bison python-mako python-yaml python-packaging glslang meson ninja clang libclc spirv-llvm-translator wayland-protocols libxshmfence libxxf86vm libxrandr; do pacman -Q $p >/dev/null 2>&1 || NEED="$NEED $p"; done
-[ -z "$NEED" ] || { echo "== build tools needed:$NEED (your PIN)"; sudo pacman -S --needed --noconfirm $NEED; }
+[ -z "$NEED" ] || { echo "== build tools needed:$NEED (your PIN)"; sudo pacman -Syu --needed --noconfirm $NEED; }
 echo "$SHA  mesa-$VER.tar.xz" | sha256sum -c --quiet -
 if [ ! -d src ]; then
   mkdir src && tar -xf mesa-$VER.tar.xz -C src --strip-components=1

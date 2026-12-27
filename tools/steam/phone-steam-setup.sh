@@ -31,7 +31,10 @@ if grep -q '^\[multilib\]' /etc/pacman.conf && [ ! -e /var/lib/pacman/sync/multi
 Comment it out, then run this again:
   sudo sed -i '/^\[multilib\]/,/^Include/ s/^/#/' /etc/pacman.conf"
 fi
-sudo pacman -S --needed --noconfirm base-devel unzip python lsof openal libibus libvpx \
+# -Syu, not -S: with package lists older than the mirror, -S asks for files
+# the mirror has already replaced (404) and installs nothing. Arch only
+# supports refreshing and upgrading together.
+sudo pacman -Syu --needed --noconfirm base-devel unzip python lsof openal libibus libvpx \
   squashfs-tools libvdpau sdl3 sdl3_image sdl3_ttf libayatana-appindicator \
   xxhash glib2-devel gobject-introspection curl ca-certificates
 

@@ -16,7 +16,8 @@ deps)
   # Remember which packages this added, so `remove` takes away exactly those.
   for p in $DEPS; do pacman -Q $p >/dev/null 2>&1 || echo $p; done > ~/.panvk-v9-added-deps
   echo "adding:" $(cat ~/.panvk-v9-added-deps)
-  sudo pacman -S --needed --noconfirm $DEPS ;;
+  # -Syu: stale package lists make -S fail with 404s (see phone-steam-setup.sh)
+  sudo pacman -Syu --needed --noconfirm $DEPS ;;
 check)
   command -v meson >/dev/null && command -v clang >/dev/null || fail "build packages missing: run deps first"
   systemctl --user is-active --quiet panvk-v9-build && fail "a build is already running (status)"
