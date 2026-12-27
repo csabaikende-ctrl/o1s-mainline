@@ -1,0 +1,58 @@
+--- a/drivers/hid/hid-microsoft.c	2026-12-27 23:17:26.007073045 +0100
++++ b/drivers/hid/hid-microsoft.c	2026-12-27 23:17:26.032801854 +0100
+@@ -56,12 +56,55 @@
+ 	__u8	loop_count;
+ } __packed;
+ 
++/*
++ * Xbox Wireless Controller (model 1708, firmware 5.x) over Bluetooth
++ * Classic: its SDP record carries a 306-byte report descriptor that stops
++ * inside the rumble output report, after "Usage (Loop Count), Logical
++ * Minimum (0)". The parser then rejects it ("unbalanced collection at end
++ * of report description") and no input device is created. Complete the
++ * loop-count field (8 bits, as struct xb1s_ff_report expects) and close
++ * the output and application collections.
++ */
++static const __u8 ms_xbox_rdesc_tail[] = {
++	0x26, 0xff, 0x00,	/* Logical Maximum (255) */
++	0x75, 0x08,		/* Report Size (8) */
++	0x95, 0x01,		/* Report Count (1) */
++	0x91, 0x02,		/* Output (Data,Var,Abs) */
++	0xc0,			/* End Collection (rumble output) */
++	0xc0,			/* End Collection (application) */
++};
++
++static const __u8 *ms_xbox_rdesc_fixup(struct hid_device *hdev, __u8 *rdesc,
++		unsigned int *rsize)
++{
++	static const __u8 cut[] = { 0x09, 0x7c, 0x15, 0x00 };
++	__u8 *fixed;
++
++	if (hdev->bus != BUS_BLUETOOTH || *rsize < sizeof(cut) ||
++	    memcmp(rdesc + *rsize - sizeof(cut), cut, sizeof(cut)))
++		return rdesc;
++
++	fixed = devm_kzalloc(&hdev->dev, *rsize + sizeof(ms_xbox_rdesc_tail),
++			     GFP_KERNEL);
++	if (!fixed)
++		return rdesc;
++	memcpy(fixed, rdesc, *rsize);
++	memcpy(fixed + *rsize, ms_xbox_rdesc_tail, sizeof(ms_xbox_rdesc_tail));
++	hid_info(hdev, "completing truncated Xbox controller report descriptor (%u bytes)\n",
++		 *rsize);
++	*rsize += sizeof(ms_xbox_rdesc_tail);
++	return fixed;
++}
++
+ static const __u8 *ms_report_fixup(struct hid_device *hdev, __u8 *rdesc,
+ 		unsigned int *rsize)
+ {
+ 	struct ms_data *ms = hid_get_drvdata(hdev);
+ 	unsigned long quirks = ms->quirks;
+ 
++	if (quirks & MS_QUIRK_FF)
++		rdesc = (__u8 *)ms_xbox_rdesc_fixup(hdev, rdesc, rsize);
++
+ 	/*
+ 	 * Microsoft Wireless Desktop Receiver (Model 1028) has
+ 	 * 'Usage Min/Max' where it ought to have 'Physical Min/Max'
