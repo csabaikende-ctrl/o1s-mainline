@@ -1,0 +1,99 @@
+# Modem (Shannon CP) on the S21: port plan and hardware map
+
+Status 2026-12-27: **research only. No modem code runs on the phone yet.**
+Nothing here has been tested on hardware. The values below come from
+Samsung's S21 kernel source (Lineage `android_kernel_samsung_exynos2100`:
+`drivers/soc/samsung/cpif`, `drivers/soc/samsung/cal-if`, the o1s DTS
+`arch/arm64/boot/dts/samsung/o1s/o1s_eur_openx_w01_r02.dts`).
+
+## Which approach, and why
+
+Three other ports were compared (2026-12-27):
+
+| Port | Modem approach | Result there |
+|---|---|---|
+| [a22x-mainline](https://github.com/Dodaskot/a22x-mainline) (MediaTek) | own CCCI driver + MediaTek RIL protocol + own IMS | calls, SMS, data, VoLTE; different modem family, nothing to reuse but the ModemManager façade idea |
+| [S10Plus_Linux](https://github.com/gangg111/S10Plus_Linux) (Exynos 9820) | mainline: stopped before the CP boots; Droidian: vendor kernel + Android RIL in Halium | no modem on mainline |
+| [exynos8895-mainline](https://github.com/proshiv85-byte/exynos8895-mainline) (S8+) | **own mainline driver `samsung-shannon.c`** (vendor-compatible user ABI) + `shannond.py` + AT channel + ModemManager plugin | **CP boots on mainline, LTE data, AT, outgoing calls** |
+
+The S8+ way is the one taken here: it is proven on mainline on a Shannon CP,
+its user space never needs Android, and it never writes a partition (the
+CP's NV is served from a working copy of EFS; real EFS stays read-only).
+Its driver is GPL-2.0.
+
+## S21 vs S8+: what carries over
+
+Same: the secure monitor calls (`SMC 0x82000700` READ/WRITE_CTRL for
+`CP_CTRL_S/NS`, `0x82001011` SSS clock on/off around the signature check),
+the boot ioctls on `umts_boot0`, SIPC5 framing (`mif,ipc_version = 0x32`,
+protocol SIPC), SBD rings in the IPC region (`mif,link_attrs = 0x7c9`, the
+same value as the S10+), and **the channel numbers**: `umts_ipc0/1` 235/236,
+`umts_rfs0` 245, `umts_csd` 1, `umts_router` (AT) 25, `umts_dm0` 28,
+`rmnet0..7` 10..17, `umts_boot0` 215, `umts_ramdump0` 225.
+
+Different (each needs its own code):
+
+| | S8+ (Exynos 8895) | S21 (Exynos 2100, CP "s5123ap") |
+|---|---|---|
+| PMU base / CP regs | CP regs at 0x30.. | PMU **0x15860000**, CP regs at **0x39xx** (table below) |
+| CP_CTRL over SMC | one read | two 16-bit reads (`READ_CTRL` part 0 and 1, result in bits 31:16, error in 15:0) |
+| Mailbox | MCU_IPC 0x15b40000, one IRQ | **0x15940000** (0x200), 5 IRQ groups (SPI 11..15, groups 0..2 enabled), shared regs at +0x100 (10) |
+| AP/CP status words | mailbox ISSR registers | **in shared memory** (`DRAM_V2`): ap2cp_msg +0x0, cp2ap_msg +0x4, ap2cp_united_status +0x8, cp2ap_united_status +0xc, llc +0x10/+0x14, kernel time +0x38/+0x3c (of the IPC region) |
+| Packet data DL | zerocopy ring | **pktproc v2** (desc mode 1, 1 queue, 36-bit addresses, dedicated BAAW opened by `SMC 0x82000700` mode 11 `CP_BOOT_EXT_BAAW`) |
+| Secure boot call | mode, sizes | mode 0 is OR'ed with the CP base (`use_mem_map_on_cp = 1`) |
+| Extra channels | – | `ipc_loopback0` 244 (after `umts_dm0`), `smd4` 33, `umts_ciq0` 26 (at the end): link IDs follow the DT order |
+| Extra IRQs | – | `RESET_REQ` SPI 476, `CP_ACTIVE` SPI 477; `ap2cp_cfg_addr` 0x14020000 |
+
+## Hardware map (from Samsung's source)
+
+### CP power (`cal-if/exynos2100/pmucal_cp_exynos2100.h`, base 0x15860000)
+
+`CP_CTRL_NS` 0x3910 and `CP_CTRL_S` 0x3914 are only reached through the
+secure monitor; everything else is a plain PMU register.
+
+- **init**: CP_CTRL_S |= bit 3 (SMC); SYSTEM_OUT 0x3C20 |= bit 9; wait
+  VGPIO_TX_MONITOR 0x0A10 bit 29; delay 0x118 us; CP_OUT 0x3920 |= bit 22;
+  CP_CONFIGURATION 0x3900 |= bit 0; wait CP_STATUS 0x3904 bit 0; wait CP_IN
+  0x3924 bit 4
+- **status**: CP_STATUS 0x3904 bit 0
+- **reset assert**: CP_CONFIGURATION bit 0 = 0; wait CP_STATUS bit 0 = 0
+- **reset release**: SYSTEM_OUT |= bit 9; wait VGPIO_TX_MONITOR bit 29;
+  delay; CP_CTRL_NS |= bit 5, &= ~bit 4 (SMC); CP_CONFIGURATION |= bit 0;
+  wait CP_STATUS bit 0; wait CP_IN bit 4; CP_INT_EN 0x3944 |= bit 3
+- **dump PC no PG**: CP_OUT bit 16 (enable 1 / disable 0)
+
+### Memory (already reserved `no-map` in our DTS)
+
+- `cp_rmem` 0x8_8000_0000, 0xd80_0000: CP 0x0 (0xd00_0000), VSS
+  +0xd00_0000 (0x80_0000)
+- `cp_rmem1` 0x8_9000_0000, 0xa00_0000: IPC +0x0 (0x80_0000), PKTPROC
+  +0x80_0000 (0x100_0000), PKTPROC_UL +0x180_0000 (0x100_0000), L2B
+  +0x280_0000 (0x560_0000), BTL +0x7e0_0000 (0x200_0000)
+- IPC region layout: cmsg +0xc0, capability +0xa0, clock table +0x200,
+  buffer descriptors +0x800, srinfo +0xf800 (0x800); legacy FMT queues at
+  +0x1000 (0x1000 each), legacy RAW at +0x3000 (TX 0x1fd000, RX 0x200000)
+- pktproc: CP side base 0x5080_0000 (UL 0x5180_0000), info 0x100, desc
+  0xfff00, buffers from +0x100000, max packet 0x800, NAPI
+
+## Safety rules for this work
+
+- Never write the `modem`, `modem_debug`, `efs`, `sec_efs`, `cpefs` or any
+  calibration partition. The CP image is read from the modem partition;
+  NV comes from a copy of `efs/nv_data.bin`, and writes go to the copy.
+- First hardware step is read-only: map the PMU and mailbox, read
+  CP_STATUS and CP_CTRL (via SMC READ), change nothing.
+- The CP firmware is signed and checked by the secure world; it is never
+  modified.
+- No emergency calls are to be relied on, ever, with this stack.
+
+## Plan
+
+1. Port `samsung-shannon.c` to the S21 hardware layer (power table, two-part
+   CP_CTRL SMC, the cp-mailbox with IRQ groups, DRAM_V2 control messages,
+   the S21 channel table) as a module; compile only.
+2. Pull from stock Lineage (adb root, read-only): the modem partition's
+   table of contents, and an strace of `cbd` booting the CP.
+3. On the phone: probe read-only, then boot the CP with `shannond`
+   (AT and IPC only, no data).
+4. pktproc v2 for mobile data, then the ModemManager plugin from the S8+
+   port.
