@@ -13,7 +13,9 @@ SIZE=${1:-32G}
 fail() { echo "grow-image: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || fail "run as root (sudo)"
 [ -f "$IMG" ] || fail "missing $IMG"
-[ -e "$ROOT/artifacts/tether-overlay.qcow2" ] && fail "delete artifacts/tether-overlay.qcow2 first (it was made for the old size)"
+# The overlay sits on the default image only (other images have their own).
+[ "$IMG" -ef "$ROOT/artifacts/rootfs-o1s.img" ] && [ -e "$ROOT/artifacts/tether-overlay.qcow2" ] && \
+  fail "delete artifacts/tether-overlay.qcow2 first (it was made for the old size)"
 losetup -j "$IMG" | grep -q . && fail "$IMG is attached to a loop device (mounted or in use)"
 pgrep -f "qemu.*$(basename "$IMG")" >/dev/null && fail "$IMG is in use by QEMU / qemu-nbd"
 

@@ -26,7 +26,10 @@ fail() { echo "add-mesa-g78: $*" >&2; exit 1; }
 
 [ "$(id -u)" = 0 ] || fail "run as root (sudo)"
 [ -f "$IMG" ] || fail "missing $IMG"
-[ -e "$OVL" ] && fail "$OVL exists: stop tether-root.sh and delete the overlay first (the phone's changes in it, e.g. the SSH key, are lost)"
+# The overlay sits on the default image only (other images, e.g.
+# artifacts/full/, have their own).
+[ "$IMG" -ef "$ROOT/artifacts/rootfs-o1s.img" ] && [ -e "$OVL" ] && \
+  fail "$OVL exists: stop tether-root.sh and delete the overlay first (the phone's changes in it, e.g. the SSH key, are lost)"
 command -v arch-chroot >/dev/null || fail "arch-chroot missing (arch-install-scripts)"
 [ -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ] || fail "no qemu-aarch64 binfmt handler"
 pgrep -f "qemu-system-aarch64.*$(basename "$IMG")" >/dev/null && fail "the image is in use by QEMU"
