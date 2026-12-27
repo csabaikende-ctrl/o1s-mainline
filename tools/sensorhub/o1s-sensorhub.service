@@ -16,6 +16,8 @@ TimeoutStartSec=90
 ExecStart=/usr/bin/env LD_LIBRARY_PATH=/opt/lhd-root/lib64 LD_PRELOAD=/opt/lhd-root/lib64/lhd_shim.so /opt/lhd-root/bin/linker64 /opt/lhd-root/bin/lhd /opt/lhd-root/etc/lhd-linux.conf
 Restart=on-failure
 RestartSec=5
+# systemd creates /var/log/lhd before any Exec line (a fresh image has none).
+LogsDirectory=lhd
 StandardOutput=append:/var/log/lhd/lhd-stdout.txt
 StandardError=append:/var/log/lhd/lhd-stdout.txt
 

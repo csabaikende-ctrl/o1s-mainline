@@ -17,6 +17,7 @@ mkdir -p $K && install -m 644 $S/broadcom-sensorhub.ko $K/ && depmod -a
 rm -rf /opt/lhd-root && cp -r $S/lhd-root /opt/lhd-root && chmod 755 /opt/lhd-root/bin/*
 install -m 755 $S/o1s-sensorhub-prepare $S/o1s-sensorhub-enable /usr/local/bin/
 install -m 644 $S/o1s-sensorhub.service /etc/systemd/system/
+mkdir -p /var/log/lhd
 install -m 644 $S/81-o1s-accel.rules /etc/udev/rules.d/
 udevadm control --reload
 systemctl daemon-reload
