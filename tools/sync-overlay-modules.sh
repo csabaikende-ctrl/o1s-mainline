@@ -66,6 +66,10 @@ chown -R 0:0 "$MNT/usr/lib/modules/$KV"
 for k in "$ROOT"/artifacts/*.ko; do
   install -m644 "$k" "$MNT/usr/local/lib/$(basename "$k")"
 done
+# Out-of-tree modules installed on the phone live in updates/ (sensor hub,
+# ...) and survive the copy above, but the copied modules.dep does not list
+# them: index the whole tree again.
+depmod -b "$MNT/usr" "$KV"
 echo "$STAMP" > "$MNT/usr/lib/modules/$KV/.o1s-build-stamp"
 sync
 echo "== overlay modules updated ($(find "$MNT/usr/lib/modules/$KV/kernel" -name '*.ko*' | wc -l) modules + $(ls "$ROOT"/artifacts/*.ko | wc -l) helpers)"

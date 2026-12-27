@@ -2,7 +2,10 @@
 # Phone side of install-sensorhub.sh; runs as root via sudo.
 set -u
 S=/home/user/sensorhub-install
-K=/lib/modules/$(uname -r)/kernel/drivers/sensorhub/brcm
+# Out-of-tree: keep it under updates/, which a kernel module sync
+# (tools/sync-overlay-modules.sh) leaves alone, unlike kernel/.
+K=/lib/modules/$(uname -r)/updates/sensorhub
+OLDK=/lib/modules/$(uname -r)/kernel/drivers/sensorhub/brcm
 if mountpoint -q /efs 2>/dev/null; then
 	echo "/efs is mounted: refusing to install" >&2
 	exit 1
@@ -13,7 +16,7 @@ sleep 1
 # Never unload broadcom_sensorhub: its remove path hangs the kernel.
 NEED_REBOOT=0
 lsmod | grep -q '^broadcom_sensorhub' && ! cmp -s $S/broadcom-sensorhub.ko $K/broadcom-sensorhub.ko && NEED_REBOOT=1
-mkdir -p $K && install -m 644 $S/broadcom-sensorhub.ko $K/ && depmod -a
+mkdir -p $K && install -m 644 $S/broadcom-sensorhub.ko $K/ && rm -rf $OLDK && depmod -a
 rm -rf /opt/lhd-root && cp -r $S/lhd-root /opt/lhd-root && chmod 755 /opt/lhd-root/bin/*
 install -m 755 $S/o1s-sensorhub-prepare $S/o1s-sensorhub-enable /usr/local/bin/
 install -m 644 $S/o1s-sensorhub.service /etc/systemd/system/
