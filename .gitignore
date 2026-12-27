@@ -22,6 +22,9 @@ sec_efs*
 cpefs*
 radio*
 modem*
+# ...but the modem tool scripts are source, not firmware
+!tools/modem/
+!tools/modem/*.py
 keydata*
 keystorage*
 keyrefuge*

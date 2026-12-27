@@ -1336,12 +1336,24 @@ static int shn_modem_on(struct shannon *shn)
 	mbox_update(shn, MBX_AP2CP_STATUS, AP_DS_DET,
 		    FIELD_PREP(AP_DS_DET, ds_det ? 1 : 0));
 
-	/* vendor power_on_cp(): the PMU sequence only if the CP is off */
-	if (!cp_get_power_status(shn)) {
-		cp_set_dump_pc_no_pg(shn, false);
-		ret = cp_power_on(shn);
+	/*
+	 * Stock cbd: IOCTL_POWER_RESET then IOCTL_POWER_ON. A CP that is
+	 * already powered is reset (power_reset_cp); one that is off gets the
+	 * cp_init sequence (power_on_cp).
+	 */
+	cp_set_dump_pc_no_pg(shn, false);
+	if (cp_get_power_status(shn)) {
+		dev_info(shn->dev, "CP already powered, resetting it\n");
+		mbox_int(shn, INT_AP2CP_WAKEUP);
+		usleep_range(5000, 10000);
+		ret = cp_reset(shn);
+		if (!ret) {
+			usleep_range(5000, 10000);
+			ret = cp_release(shn);
+		}
+		mbox_sw_reset(shn);
 	} else {
-		dev_info(shn->dev, "CP already powered\n");
+		ret = cp_power_on(shn);
 	}
 	cp_print_status(shn);
 	return ret;
