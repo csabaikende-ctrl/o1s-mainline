@@ -16,5 +16,16 @@ if [ ! -d /sys/firmware/devicetree/base/system-controller@15860000/reboot-mode ]
   echo "$msg" >&2
   exit 1
 fi
+# "systemctl reboot ARG" is gone in systemd 263, and --reboot-argument
+# writes /run/systemd/reboot-param directly, which needs root. logind's
+# SetRebootParameter is allowed for the active local session by polkit, then
+# the plain reboot picks the parameter up.
+L="org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager"
+fail() {
+  command -v notify-send >/dev/null && notify-send -a "Reboot" "Reboot failed" "$1"
+  echo "$1" >&2
+  exit 1
+}
+busctl call $L SetRebootParameter s "$target" || fail "Could not set the reboot target ($target)."
 sync
-exec systemctl reboot "$target"
+systemctl reboot || { busctl call $L SetRebootParameter s ""; fail "The reboot was refused."; }
