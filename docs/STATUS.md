@@ -15,7 +15,7 @@ ARM with the Denial Mobile shell.
   after the Mesa X11 rebuild
 - Vulkan (experimental): PanVK for Bifrost v9, per app with `panvk-run`
 - Wi-Fi and Bluetooth (per-phone Bluetooth address from the serial number)
-- Xbox Wireless Controller over Bluetooth (model 1708): works in Steam Big Picture with `tools/controller/install-hid-microsoft.sh`, which fixes its cut-off HID descriptor (tested 27/12/2026; rumble untested)
+- Xbox Wireless Controller over Bluetooth (model 1708): works in Steam Big Picture with `tools/controller/install-hid-microsoft.sh`, which fixes its cut-off HID descriptor including rumble (tested 27/12/2026)
 - Speakers (both amps)
 - Sensor hub: auto-rotate, auto-brightness, proximity
 - Battery, charging, thermal throttling (`o1s-thermald`)

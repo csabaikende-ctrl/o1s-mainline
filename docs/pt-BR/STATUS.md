@@ -15,7 +15,7 @@ Linux ARM com o shell Denial Mobile.
   usam depois do rebuild do Mesa com X11
 - Vulkan (experimental): PanVK para Bifrost v9, por app com `panvk-run`
 - Wi-Fi e Bluetooth (endereço Bluetooth próprio de cada aparelho, a partir do número de série)
-- Controle Xbox sem fio por Bluetooth (modelo 1708): funciona no Big Picture do Steam com `tools/controller/install-hid-microsoft.sh`, que corrige o descritor HID cortado (testado em 27/12/2026; vibração não testada)
+- Controle Xbox sem fio por Bluetooth (modelo 1708): funciona no Big Picture do Steam com `tools/controller/install-hid-microsoft.sh`, que corrige o descritor HID cortado incluindo a vibração (testado em 27/12/2026)
 - Alto-falantes (os dois amplificadores)
 - Sensor hub: rotação automática, brilho automático, proximidade
 - Bateria, carregamento, limitação térmica (`o1s-thermald`)
