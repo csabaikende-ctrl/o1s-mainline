@@ -25,4 +25,4 @@ systemctl daemon-reload && systemctl enable o1s-bt-address.service
 systemctl restart o1s-bt-address.service || true
 systemctl restart bluetooth.service || true
 journalctl -u o1s-bt-address -b --no-pager -o cat | tail -n 3
-bluetoothctl show | head -n 1
+bluetoothctl show | sed -n 1p

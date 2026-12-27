@@ -18,7 +18,7 @@ MODROOT=$ROOT/artifacts/modroot
 fail() { echo "sync-modules: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || fail "run as root (sudo)"
 [ -f "$OVL" ] || { echo "== no overlay yet: the base image is used as built"; exit 0; }
-KV=$(ls "$MODROOT/lib/modules" 2>/dev/null | head -n1)
+KV=$(ls "$MODROOT/lib/modules" 2>/dev/null | head -n1 || true)
 if [ -z "$KV" ]; then
   echo "== no staged kernel modules in $MODROOT: leaving the overlay's modules as they are"
   echo "   (fine if you flashed the kernel this image was built with)"

@@ -13,7 +13,7 @@ cp "$KO" "$T/"
 cp -r "$ROOT/artifacts/android-lhd-root" "$T/lhd-root"
 cp "$ROOT"/tools/sensorhub/{o1s-sensorhub-prepare,o1s-sensorhub-enable,o1s-sensorhub.service,81-o1s-accel.rules,install-on-phone.sh} "$T/"
 # Keep the laptop's module tree in step, so the next tether sync matches.
-M=$(ls -d "$ROOT"/artifacts/modroot/lib/modules/*/kernel/drivers/sensorhub/brcm 2>/dev/null | head -1)
+M=$(ls -d "$ROOT"/artifacts/modroot/lib/modules/*/kernel/drivers/sensorhub/brcm 2>/dev/null | head -1 || true)
 [ -n "$M" ] && cp "$KO" "$M/"
 ssh -i "$KEY" -o IdentitiesOnly=yes "$PHONE" 'rm -rf ~/sensorhub-install'
 scp -q -r -i "$KEY" -o IdentitiesOnly=yes "$T" "$PHONE:sensorhub-install"

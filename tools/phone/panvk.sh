@@ -73,7 +73,7 @@ R
 test)
   [ -x /usr/local/bin/panvk-run ] || fail "not installed (install)"
   echo "== vulkaninfo"
-  panvk-run vulkaninfo --summary 2>&1 | grep -vE '^\s*$' | head -40
+  panvk-run vulkaninfo --summary 2>&1 | grep -vE '^\s*$' | sed -n 1,40p
   echo "== vkcube for 8 seconds on the phone screen (watch the phone)"
   export XDG_RUNTIME_DIR=/run/user/$(id -u) WAYLAND_DISPLAY=wayland-1
   timeout 8 panvk-run vkcube --wsi wayland 2>&1 | tail -5; echo "vkcube exit: $?"
