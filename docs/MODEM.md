@@ -141,9 +141,39 @@ secure monitor; everything else is a plain PMU register.
      umts_boot0 -D umts_ramdump0 -n /mnt/vendor/efs`. It loads in stages,
      requests the secure check for BOOT/MAIN and then separately for VSS
      (mode 12), and reads `nv_data.bin` from efs.
-   - Live state: mobile data runs through pktproc + DIT; `strace` is on the
-     ROM. Not done: a trace of `cbd` booting the CP. That needs a modem
-     restart on Android; the boot logs from the last phone boot are gone.
+   - Live state: mobile data runs through pktproc + DIT.
+   - **CP boot sequence (2026-12-27)**, from a modem restart on Android:
+     stock `cbd` and `cpif` log every step to the kernel log
+     (`artifacts/modem-stock/<time>/cp-boot-sequence.txt`). An strace of
+     `cbd` was not needed (and a run outside init gets EACCES on
+     `/dev/umts_boot0` unless it has init's groups). In order:
+     1. `IOCTL_POWER_RESET` (mailbox reset: INTMR0 = 0xfcf20000, i.e. CP2AP
+        interrupts 0, 2, 3, 8, 9 unmasked), then `IOCTL_POWER_ON`.
+     2. Secure mode 2 (re-init) with 0, 0; then the PKTPROC BAAW window
+        0x8_9080_0000 + 0x100_0000. Stock waits up to 400 ms for the VSS
+        (voice) firmware to stop first (`CONFIG_REINIT_VSS`).
+     3. Load stages into `cp_rmem`: TOC (0x410) at +0x8000, BOOT at +0x0,
+        MAIN at +0x1_0000, VSS at +0xd00_0000, NV (1 MiB from efs) at
+        +0x9a0_0000.
+     4. Secure checks: mode 7 (p2 = base + 0x8000, p3 = 0x410: the TOC),
+        mode 12 (p2 = base + 0xd00_0000, p3 = 0x80_0000 << 32 | 0x55_0474:
+        VSS), mode 0 | base (p2 = 0x3b3c, p3 = 0x3cf_fd70: BOOT + MAIN).
+        All return 0.
+     5. `IOCTL_START_CP_BOOTLOADER`: control messages initialised with
+        ds_det 1 and hw_rev 0, boot magic written, AP2CP_CFG 0 -> 1, the CP
+        watchdog interrupt (SPI 402) disabled, cp_status 1, then ap_status
+        1 (ap_united_status 0x4000 -> 0x4022).
+     6. Handshake on the boot channel: requests 0x900D and 0x9F00.
+     7. `IOCTL_COMPLETE_NORMAL_BOOTUP`: INIT_START from the CP -> pktproc
+        and SBD set up -> PIF_INIT_DONE; PHONE_START (cp_capability_0 = 1)
+        -> INIT_END once `umts_ipc0` and `umts_rfs0` are open -> ONLINE.
+     The driver's parameters match all of this: the secure-check arguments,
+     ds_det 1, the CP2AP interrupt mask, and the SBD layout (10 rings: the
+     rmnet channels get none, the two multipdp rings are channels 10/11;
+     descriptors at the same offsets as stock, 2572 for the first ring
+     descriptor and 3852 for the read/write pointers). For `shannond` this
+     means: re-init before loading, load the TOC too, and request the
+     three checks in this order.
 3. On the phone: probe read-only, then boot the CP with `shannond`
    (AT and IPC only, no data).
 4. pktproc v2 for mobile data, then the ModemManager plugin from the S8+
