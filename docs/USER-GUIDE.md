@@ -67,10 +67,18 @@ WSL2 with usbipd-win, is in [`WSL.md`](WSL.md).
    (`universal2100-common`). Switching between encrypted and unencrypted
    builds needs **one** data wipe. Android keeps per-file encryption.
 2. Flash the ROM, format data once.
-3. Make the image on the PC: `tools/merge-native-image.sh` (from the
-   tethered phone's current state). The result is
-   `artifacts/native/rootfs.img` + `recovery-o1s-native.img`.
-4. Copy both files to the phone.
+3. Make the phone copy on the PC: `tools/merge-native-image.sh`. It takes the
+   tethered phone's current state (root image + tether overlay), checks it and
+   shrinks it to its data + 2 GB, so you don't copy empty space over USB. The
+   result is `artifacts/native/rootfs.img` + `recovery-o1s-native.img`.
+   `tools/setup.sh` does this by itself when you pick native. For another
+   image: `IMG=artifacts/full/rootfs-o1s.img tools/merge-native-image.sh`
+   (Windows: `o1s.ps1 merge-native artifacts/full/rootfs-o1s.img`).
+4. Copy both files to the phone, with Android running and USB debugging on:
+   `adb push artifacts/native/rootfs.img artifacts/native/recovery-o1s-native.img /sdcard/Download/`.
+   While installing, the phone needs about twice the image size + 1 GB free:
+   the app copies `rootfs.img` into its own folder. Delete the copies in
+   Download afterwards.
 5. In the **S21 Linux Helper** app:
    - **Install Linux**: pick `rootfs.img`, choose how much storage Linux gets
      and a PIN.

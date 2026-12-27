@@ -14,12 +14,16 @@
 #
 # The result is PERSONAL (Wi-Fi, keys, accounts). For sharing, run
 # tools/make-release-image.sh on it afterwards.
+#
+# Other images: IMG=<root image> OVL=<its tether overlay>, e.g.
+#   IMG=artifacts/full/rootfs-o1s.img OVL=artifacts/full/tether-overlay.qcow2
+# (the same names tools/tether-root.sh takes).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 A=$ROOT/artifacts
-BASE=$A/rootfs-o1s.img
-OVL=$A/tether-overlay.qcow2
-OUT=$A/native
+BASE=$(realpath -m "${IMG:-$A/rootfs-o1s.img}")
+OVL=$(realpath -m "${OVL:-${BASE%/*}/tether-overlay.qcow2}")
+OUT=${NATIVE_OUT:-$A/native}
 WORK=$OUT/rootfs-work.img
 fail() { echo "merge-native-image: $*" >&2; exit 1; }
 warn() { echo "  WARNING: $*"; }
@@ -120,3 +124,13 @@ mv "$WORK" "$OUT/rootfs.img"
 cp "$A/recovery-o1s-native.img" "$OUT/"
 (cd "$OUT" && sha256sum rootfs.img recovery-o1s-native.img > SHA256SUMS && cat SHA256SUMS)
 echo "done: $OUT/rootfs.img (PERSONAL: do not share; old one kept as rootfs.img.prev)"
+cat <<EOF
+
+To the phone (Android running, USB debugging on):
+  adb push "$OUT/rootfs.img" "$OUT/recovery-o1s-native.img" /sdcard/Download/
+Free space needed on the phone: about $((2*T + 1)) GiB while installing (the
+app copies rootfs.img into its own folder, then you can delete the one in
+Download). Then in the S21 Linux Helper app: Install Linux (pick rootfs.img
+and the storage size), Flash Linux kernel (pick recovery-o1s-native.img),
+Quickboot to Linux.
+EOF

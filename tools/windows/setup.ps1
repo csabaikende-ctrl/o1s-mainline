@@ -348,8 +348,15 @@ if ($mode -eq 'tethered') {
     if ($Tether -eq 'windows') { Say "     powershell -ExecutionPolicy Bypass -File `"$o1s`" finish" }
     else { Say "     wsl -d $Distro --cd $repoLin -e bash -l tools/setup.sh finish" }
 } else {
-    Say '  Native install files (open in Explorer):'
-    Say "     \\wsl.localhost\$Distro$($repoLin -replace '/', '\')\artifacts\native\"
-    Say '  Follow docs/USER-GUIDE.md, "Native install".'
+    $nat = "\\wsl.localhost\$Distro$($repoLin -replace '/', '\')\artifacts\native"
+    Say '  Phone copy (shrunk, open in Explorer):'
+    Say "     $nat\"
+    Say '  1. Boot Android, turn on USB debugging, plug the phone in and copy both:'
+    Say "     adb push `"$nat\rootfs.img`" `"$nat\recovery-o1s-native.img`" /sdcard/Download/"
+    Say '     The phone needs about twice the image size + 1 GB free while installing.'
+    Say '  2. In the S21 Linux Helper app: Install Linux (pick rootfs.img and the'
+    Say '     storage size), Flash Linux kernel (pick recovery-o1s-native.img),'
+    Say '     Quickboot to Linux. Then delete the two files in Download.'
+    Say '  More: docs/USER-GUIDE.md, "Native install".'
 }
 exit 0

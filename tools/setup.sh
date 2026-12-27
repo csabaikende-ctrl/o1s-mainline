@@ -509,13 +509,29 @@ EOF
   terminal: tools/setup.sh finish   (SSH key, sensor hub, thermal, Bluetooth)
 EOF
   else
+    local nimg=$ROOT/artifacts/native/rootfs.img ngib=? nfree="twice the image size + 1"
+    if [ -f "$nimg" ]; then
+      ngib=$(( ($(stat -c %s "$nimg") + 1073741823) / 1073741824 ))
+      nfree=$(( ngib * 2 + 1 ))
+    fi
     cat <<EOF
-  Native install files:
-      $ROOT/artifacts/native/rootfs.img        (copy to the phone, install
-                                                with the S21 Linux Helper app)
-      $ROOT/artifacts/odin/o1s-recovery-native.tar.md5   (or let the app flash it)
-  Follow docs/USER-GUIDE.md, "Native install". The ROM must be built without
-  metadata encryption (docs/ROM.md).
+  Phone copy (shrunk to its data + 2 GB, ${ngib} GB):
+      $nimg
+      $ROOT/artifacts/native/recovery-o1s-native.img
+  The ROM must be built without metadata encryption (docs/ROM.md).
+
+  1. Boot Android, turn on USB debugging, plug the phone in and copy both:
+       adb push "$nimg" "$ROOT/artifacts/native/recovery-o1s-native.img" /sdcard/Download/
+     The phone needs about $nfree GB free while installing (the app copies
+     rootfs.img into its own folder; delete the one in Download afterwards).
+  2. In the S21 Linux Helper app:
+       Install Linux       pick rootfs.img, then how much storage Linux gets
+       Flash Linux kernel  pick recovery-o1s-native.img (it backs up your
+                           recovery first; or flash
+                           $ROOT/artifacts/odin/o1s-recovery-native.tar.md5
+                           with Brokkr, AP slot only)
+       Quickboot to Linux
+  More: docs/USER-GUIDE.md, "Native install".
   After the first boot: tools/setup.sh finish (with the phone on USB or Wi-Fi).
 EOF
   fi

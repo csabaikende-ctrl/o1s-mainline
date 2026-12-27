@@ -232,7 +232,8 @@ Tests and diagnostics:
 
 Build (runs inside WSL2; see docs/WSL.md):
   check-host | build-kernel | build-recovery | build-rootfs | build-busybox
-  add-denial | add-droidloom | add-mesa | grow-image | merge-native
+  add-denial | add-droidloom | add-mesa | grow-image
+  merge-native [IMG [OVL]]  shrunk phone copy for the native install
   pack-odin | test-qemu | make-release | check-release | sync-modules
   apply-patches | helper-apk
   wsl SCRIPT [ARGS]         any other tools/SCRIPT inside WSL
@@ -551,7 +552,16 @@ switch ($cmd) {
     'add-droidloom' { Invoke-Build 'add-droidloom.sh' $rest; $rc = $LASTEXITCODE }
     'add-mesa' { Invoke-Build 'add-mesa-g78.sh' $rest; $rc = $LASTEXITCODE }
     'grow-image' { Invoke-Build 'grow-image.sh' $rest; $rc = $LASTEXITCODE }
-    'merge-native' { Invoke-Build 'merge-native-image.sh' $rest; $rc = $LASTEXITCODE }
+    'merge-native' {
+        # merge-native [IMG [OVL]]: repo-relative paths inside WSL, e.g.
+        # artifacts/full/rootfs-o1s.img (default: artifacts/rootfs-o1s.img)
+        $envText = ''
+        if ($rest.Count -ge 1) { $envText += 'IMG=' + (Q $rest[0]) + ' ' }
+        if ($rest.Count -ge 2) { $envText += 'OVL=' + (Q $rest[1]) + ' ' }
+        Write-Host "== in WSL: ${envText}tools/merge-native-image.sh"
+        Invoke-Wsl ('cd ' + (Wsl-RepoArg) + ' && ' + $envText + 'tools/merge-native-image.sh')
+        $rc = $LASTEXITCODE
+    }
     'pack-odin' { Invoke-Build 'pack-odin.sh' $rest; $rc = $LASTEXITCODE }
     'test-qemu' { Invoke-Build 'test-qemu.sh' $rest; $rc = $LASTEXITCODE }
     'make-release' { Invoke-Build 'make-release-image.sh' $rest; $rc = $LASTEXITCODE }

@@ -68,10 +68,20 @@ antigo, dentro do WSL2 com o usbipd-win, está em [`WSL.md`](WSL.md).
    **uma** formatação dos dados. O Android continua com a criptografia por
    arquivo.
 2. Grave a ROM e formate os dados uma vez.
-3. Gere a imagem no PC: `tools/merge-native-image.sh` (a partir do estado
-   atual do aparelho tethered). O resultado é `artifacts/native/rootfs.img` +
-   `recovery-o1s-native.img`.
-4. Copie os dois arquivos para o aparelho.
+3. Gere a cópia para o aparelho no PC: `tools/merge-native-image.sh`. Ele
+   pega o estado atual do aparelho tethered (imagem raiz + overlay do tether),
+   confere e encolhe para os dados + 2 GB, assim você não copia espaço vazio
+   pelo USB. O resultado é `artifacts/native/rootfs.img` +
+   `recovery-o1s-native.img`. O `tools/setup.sh` faz isso sozinho quando você
+   escolhe nativo. Para outra imagem:
+   `IMG=artifacts/full/rootfs-o1s.img tools/merge-native-image.sh`
+   (Windows: `o1s.ps1 merge-native artifacts/full/rootfs-o1s.img`).
+4. Copie os dois arquivos para o aparelho, com o Android ligado e a depuração
+   USB ativada:
+   `adb push artifacts/native/rootfs.img artifacts/native/recovery-o1s-native.img /sdcard/Download/`.
+   Durante a instalação o aparelho precisa de cerca do dobro do tamanho da
+   imagem + 1 GB livres: o app copia o `rootfs.img` para a pasta dele. Depois
+   apague as cópias em Download.
 5. No app **S21 Linux Helper**:
    - **Install Linux**: escolha o `rootfs.img`, quanto armazenamento o Linux
      recebe e um PIN.
