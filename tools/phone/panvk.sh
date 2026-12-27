@@ -9,7 +9,7 @@ JOBS=${JOBS:-6}
 ICD=$PREFIX/share/vulkan/icd.d/panfrost_icd.aarch64.json
 DEPS="pkgconf meson ninja clang llvm libclc spirv-llvm-translator spirv-tools glslang
 python-mako python-yaml python-packaging libdrm wayland wayland-protocols
-vulkan-icd-loader vulkan-tools"
+vulkan-icd-loader vulkan-tools libx11 libxcb libxrandr libxshmfence xorgproto"
 fail() { echo "error: $*" >&2; exit 1; }
 case "${1:-}" in
 deps)
@@ -32,7 +32,7 @@ if [ ! -f build/build.ninja ]; then
   rm -rf build
   CC=clang CXX=clang++ meson setup build src --prefix=$PREFIX --libdir=lib \\
     --buildtype=release -Dgallium-drivers= -Dvulkan-drivers=panfrost \\
-    -Dpanfrost-kmds=panfrost,kbase -Dplatforms=wayland -Dglx=disabled \\
+    -Dpanfrost-kmds=panfrost,kbase -Dplatforms=x11,wayland -Dglx=disabled \\
     -Degl=disabled -Dgbm=disabled -Dopengl=false -Dgles1=disabled \\
     -Dgles2=disabled -Dllvm=enabled -Dmesa-clc=auto -Dvideo-codecs= \\
     -Dvalgrind=disabled -Dlibunwind=disabled -Dlmsensors=disabled -Dtools= \\
