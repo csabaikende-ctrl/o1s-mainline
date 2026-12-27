@@ -1,8 +1,20 @@
+diff --git a/arch/arm64/kernel/process.c b/arch/arm64/kernel/process.c
+index 42b15b0c06..7e95cf1849 100644
+--- a/arch/arm64/kernel/process.c
++++ b/arch/arm64/kernel/process.c
+@@ -647,6 +647,7 @@ static void update_cntkctl_el1(struct task_struct *next)
+ 
+ 	if (test_ti_thread_flag(ti, TIF_TSC_SIGSEGV) ||
+ 	    has_erratum_handler(read_cntvct_el0) ||
++	    arch_timer_el0_counter_trapped() ||
+ 	    (IS_ENABLED(CONFIG_ARM64_ERRATUM_1418040) &&
+ 	     this_cpu_has_cap(ARM64_WORKAROUND_1418040) &&
+ 	     is_compat_thread(ti)))
 diff --git a/drivers/clocksource/arm_arch_timer.c b/drivers/clocksource/arm_arch_timer.c
-index cc9a8b3990..ed3aea6ad1 100644
+index cc9a8b3990..cff6acb6ed 100644
 --- a/drivers/clocksource/arm_arch_timer.c
 +++ b/drivers/clocksource/arm_arch_timer.c
-@@ -58,6 +58,15 @@ static bool arch_timer_c3stop __ro_after_init;
+@@ -58,6 +58,21 @@ static bool arch_timer_c3stop __ro_after_init;
  static bool arch_counter_suspend_stop __ro_after_init;
  static enum vdso_clock_mode vdso_default = VDSO_CLOCKMODE_ARCHTIMER;
  
@@ -15,10 +27,16 @@ index cc9a8b3990..ed3aea6ad1 100644
 + */
 +static bool arch_timer_trap_el0_cntfrq;
 +
++/* Also consulted by the arm64 context switch/exec code (process.c). */
++bool arch_timer_el0_counter_trapped(void)
++{
++	return arch_timer_trap_el0_cntfrq;
++}
++
  static cpumask_t evtstrm_available = CPU_MASK_NONE;
  static bool evtstrm_enable __ro_after_init = IS_ENABLED(CONFIG_ARM_ARCH_TIMER_EVTSTREAM);
  
-@@ -795,6 +804,9 @@ static void arch_counter_set_user_access(void)
+@@ -795,6 +810,9 @@ static void arch_counter_set_user_access(void)
  	 */
  	if (arch_timer_this_cpu_has_cntvct_wa())
  		pr_info("CPU%d: Trapping CNTVCT access\n", smp_processor_id());
@@ -28,7 +46,7 @@ index cc9a8b3990..ed3aea6ad1 100644
  	else
  		cntkctl |= ARCH_TIMER_USR_VCT_ACCESS_EN;
  
-@@ -865,6 +877,12 @@ static void __init arch_timer_of_configure_rate(u32 rate, struct device_node *np
+@@ -865,6 +883,12 @@ static void __init arch_timer_of_configure_rate(u32 rate, struct device_node *np
  
  	if (of_property_read_u32(np, "clock-frequency", &arch_timer_rate))
  		arch_timer_rate = rate;
@@ -41,3 +59,27 @@ index cc9a8b3990..ed3aea6ad1 100644
  
  	/* Check the timer frequency. */
  	if (validate_timer_rate())
+diff --git a/include/clocksource/arm_arch_timer.h b/include/clocksource/arm_arch_timer.h
+index 2eda895f19..b16fa2eaa5 100644
+--- a/include/clocksource/arm_arch_timer.h
++++ b/include/clocksource/arm_arch_timer.h
+@@ -90,6 +90,7 @@ extern u32 arch_timer_get_rate(void);
+ extern u64 (*arch_timer_read_counter)(void);
+ extern struct arch_timer_kvm_info *arch_timer_get_kvm_info(void);
+ extern bool arch_timer_evtstrm_available(void);
++extern bool arch_timer_el0_counter_trapped(void);
+ 
+ #else
+ 
+@@ -108,6 +109,11 @@ static inline bool arch_timer_evtstrm_available(void)
+ 	return false;
+ }
+ 
++static inline bool arch_timer_el0_counter_trapped(void)
++{
++	return false;
++}
++
+ #endif
+ 
+ #endif
