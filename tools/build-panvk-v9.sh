@@ -36,6 +36,8 @@ build)
     phone_fail "Linux build patch (Android-only -llog) missing in $SRC/meson.build"
   grep -q panvk_jm_drm_queue_submit "$SRC/src/panfrost/vulkan/jm/panvk_vX_gpu_queue.c" ||
     phone_fail "panfrost submit path missing: apply mesa/panvk-v9-linux.patch to $SRC"
+  grep -q "PAN_PROD_ID(9, 2, 2)" "$SRC/src/panfrost/model/pan_model.c" ||
+    phone_fail "G78 model entry missing: run (cd $SRC && python3 $ROOT/mesa/patch_mesa_g78.py)"
   pv check
   echo "== pushing source ($(du -sh --exclude=.git "$SRC" | cut -f1))"
   tar -C "$SRC" --exclude=.git -czf - . | ssh "${SSHOPT[@]}" "$PHONE" "rm -rf $WORK && mkdir -p $WORK/src && tar -xzf - -C $WORK/src"
