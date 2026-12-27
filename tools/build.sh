@@ -40,6 +40,11 @@ echo "== Building initramfs /init"
 # drivers. O1S_GADGET=cdc keeps the older built-in CDC ECM + ACM gadget,
 # which Windows has no inbox driver for.
 O1S_GADGET=${O1S_GADGET:-ncm}
+# Modem: O1S_MODEM=1 builds the experimental Shannon CP driver as a module
+# (samsung-shannon-e2100.ko) and adds its DT node. Off by default: normal
+# kernels and DTBs are unchanged. See docs/MODEM.md.
+O1S_MODEM=${O1S_MODEM:-0}
+case "$O1S_MODEM" in 0|1) ;; *) echo "ERROR: O1S_MODEM must be 0 or 1"; exit 1 ;; esac
 case "$O1S_GADGET" in
   ncm) INIT_DEFS=() ;;
   cdc) INIT_DEFS=(-DO1S_LEGACY_GADGET) ;;
@@ -89,6 +94,9 @@ if [ "$O1S_GADGET" = ncm ]; then
   sed -i '/^CONFIG_USB_CDC_COMPOSITE=/d' artifacts/o1s-base.fragment
   printf '%s\n' '# CONFIG_USB_CDC_COMPOSITE is not set' 'CONFIG_USB_CONFIGFS=y' \
     'CONFIG_USB_CONFIGFS_NCM=y' 'CONFIG_USB_CONFIGFS_ACM=y' >> artifacts/o1s-base.fragment
+fi
+if [ "$O1S_MODEM" = 1 ]; then
+  printf '%s\n' 'CONFIG_WWAN=y' 'CONFIG_SAMSUNG_SHANNON_E2100=m' >> artifacts/o1s-base.fragment
 fi
 
 # 6. Verify linux/ source tree exists
@@ -156,6 +164,7 @@ cp ../kernel/drivers/abox2100/exynos2100-abox2-reg.h sound/soc/samsung/exynos210
 cp ../kernel/drivers/sound/exynos2100-vts-slif.c sound/soc/samsung/exynos2100-vts-slif.c
 cp ../kernel/drivers/sound/t2s-audio-machine.c sound/soc/samsung/t2s-audio-machine.c
 cp ../kernel/drivers/max77705-muic/t2s_max77705_muic.c drivers/soc/samsung/t2s_max77705_muic.c
+cp ../kernel/drivers/shannon/samsung-shannon.c drivers/misc/samsung-shannon-e2100.c
 
 grep -q T2S_CS40L2X drivers/input/misc/Kconfig || printf 'config T2S_CS40L2X\n\tbool "t2s cs40l2x deps"\n\tselect FW_LOADER\n\tselect FW_CS_DSP\n' >> drivers/input/misc/Kconfig
 sed -i '/^obj-y += cs40l2x_s1\.o$/d' drivers/input/misc/Makefile
@@ -168,6 +177,8 @@ grep -q t2s_s6e3fab_bl drivers/video/backlight/Makefile || echo "obj-y += t2s_s6
 grep -q t2s_s2mpb02_torch drivers/leds/Makefile || echo "obj-y += t2s_s2mpb02_torch.o" >> drivers/leds/Makefile
 grep -q t2s_dp_probe drivers/gpu/drm/Makefile || echo "obj-y += t2s_dp_probe.o" >> drivers/gpu/drm/Makefile
 grep -q t2s_acpm_cpufreq drivers/cpufreq/Makefile || echo 'obj-m += t2s_acpm_cpufreq.o' >> drivers/cpufreq/Makefile
+grep -q SAMSUNG_SHANNON_E2100 drivers/misc/Kconfig || printf 'config SAMSUNG_SHANNON_E2100\n\ttristate "Samsung Shannon modem on Exynos 2100 (shared memory, experimental)"\n\tdepends on ARCH_EXYNOS || COMPILE_TEST\n\tdepends on ARM64 && NET && OF && WWAN\n\tselect MFD_SYSCON\n\thelp\n\t  CP power control, firmware loading and IPC channels of the\n\t  Galaxy S21 (o1s) modem. Ported from the Exynos 8895 driver.\n' >> drivers/misc/Kconfig
+grep -q samsung-shannon-e2100 drivers/misc/Makefile || echo 'obj-$(CONFIG_SAMSUNG_SHANNON_E2100) += samsung-shannon-e2100.o' >> drivers/misc/Makefile
 grep -q t2s_max77705_muic drivers/soc/samsung/Makefile || echo "obj-y += t2s_max77705_muic.o" >> drivers/soc/samsung/Makefile
 grep -q t2s_acpm_peek drivers/firmware/Makefile || echo "obj-y += t2s_acpm_peek.o" >> drivers/firmware/Makefile
 grep -q t2s_usbphy drivers/phy/Makefile || echo 'obj-$(CONFIG_GENERIC_PHY) += t2s_usbphy.o' >> drivers/phy/Makefile
@@ -229,6 +240,10 @@ if [ "$CALLIOPE_OK" = 0 ]; then
 fi
 "${M[@]}" olddefconfig
 
+if [ "$O1S_MODEM" = 1 ]; then
+  grep -q '^CONFIG_SAMSUNG_SHANNON_E2100=m' .config || { echo "ERROR: O1S_MODEM=1 but the Shannon driver is not enabled as a module"; exit 1; }
+fi
+
 if [ "$O1S_GADGET" = ncm ]; then
   for k in USB_CONFIGFS USB_CONFIGFS_NCM USB_CONFIGFS_ACM; do
     grep -qE "^CONFIG_${k}=y" .config || { echo "FATAL: CONFIG_${k} not enabled (O1S_GADGET=ncm)"; exit 1; }
@@ -274,7 +289,8 @@ rm -rf -- ../artifacts/modroot
 "${M[@]}" INSTALL_MOD_PATH=../artifacts/modroot INSTALL_MOD_STRIP=1 modules_install >/dev/null
 
 echo "== Building DTB ($DTB)"
-gcc -E -nostdinc -undef -x assembler-with-cpp -I include -I scripts/dtc/include-prefixes \
+DTS_DEFS=(); [ "$O1S_MODEM" = 1 ] && DTS_DEFS=(-DO1S_MODEM)
+gcc -E -nostdinc -undef -x assembler-with-cpp "${DTS_DEFS[@]}" -I include -I scripts/dtc/include-prefixes \
   ../kernel/dts/exynos2100-o1s.dts | dtc -I dts -O dtb -o "../$DTB" -
 
 cd "$ROOT"

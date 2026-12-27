@@ -324,11 +324,13 @@ reserved-memory {
 			shared-dma-pool;
 		};
 
-		rsv@880000000 {
+		/* cp_rmem: modem (CP) images, CP 0xd000000 + VSS 0x800000 */
+		cp_rmem: rsv@880000000 {
 			reg = <0x8 0x80000000 0x0 0xd800000>;
 			no-map;
 		};
-		rsv@890000000 {
+		/* cp_rmem1: modem IPC 8 MiB, PKTPROC, PKTPROC_UL, L2B, BTL */
+		cp_rmem1: rsv@890000000 {
 			reg = <0x8 0x90000000 0x0 0xa000000>;
 			no-map;
 		};
@@ -779,6 +781,27 @@ reserved-memory {
 			mode-download = <0x12345601>;
 		};
 	};
+
+#ifdef O1S_MODEM
+	/* Shannon modem (CP), experimental; built only with O1S_MODEM=1 (docs/MODEM.md).
+	 * [VENDOR] mailbox 0x15940000, IRQ group 0 = SPI 11 (rx INTx0 bits 31:16,
+	 * tx INTGR1); AP2CP_CFG 0x14020000; carve-outs cp_rmem/cp_rmem1;
+	 * RESET_REQ SPI 476, CP_ACTIVE SPI 477.
+	 * [GUESS] the vendor dump leaves the RESET_REQ/CP_ACTIVE interrupt parent
+	 * unresolved; the GIC is assumed. Both are requested disabled. */
+	modem@15940000 {
+		compatible = "samsung,exynos2100-shannon-modem";
+		reg = <0x0 0x15940000 0x0 0x200>,
+		      <0x0 0x14020000 0x0 0x4>;
+		reg-names = "mailbox", "ap2cp-cfg";
+		interrupts = <GIC_SPI 11 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 477 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 476 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "mailbox", "cp-active", "cp-reset-req";
+		memory-region = <&cp_rmem>, <&cp_rmem1>;
+		samsung,pmu-syscon = <&pmu_system_controller>;
+	};
+#endif
 
 	/* [LIVE] vendor "exynos-pmu" node: compatible/reg-names/reg from live.dts, syscon resolved in this tree */
 	exynos_pmu_if: pmu-if@15860000 {

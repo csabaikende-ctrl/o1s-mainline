@@ -38,7 +38,7 @@ Different (each needs its own code):
 | PMU base / CP regs | CP regs at 0x30.. | PMU **0x15860000**, CP regs at **0x39xx** (table below) |
 | CP_CTRL over SMC | one read | two 16-bit reads (`READ_CTRL` part 0 and 1, result in bits 31:16, error in 15:0) |
 | Mailbox | MCU_IPC 0x15b40000, one IRQ | **0x15940000** (0x200), 5 IRQ groups (SPI 11..15, groups 0..2 enabled), shared regs at +0x100 (10) |
-| AP/CP status words | mailbox ISSR registers | **in shared memory** (`DRAM_V2`): ap2cp_msg +0x0, cp2ap_msg +0x4, ap2cp_united_status +0x8, cp2ap_united_status +0xc, llc +0x10/+0x14, kernel time +0x38/+0x3c (of the IPC region) |
+| AP/CP status words | mailbox ISSR registers | **in shared memory** (`DRAM_V2`), relative to cmsg = IPC +0xc0: ap2cp_msg +0x0, cp2ap_msg +0x4, ap2cp_united_status +0x8, cp2ap_united_status +0xc, llc +0x10/+0x14, kernel time +0x38/+0x3c (so IPC +0xc0 … +0xfc) |
 | Packet data DL | zerocopy ring | **pktproc v2** (desc mode 1, 1 queue, 36-bit addresses, dedicated BAAW opened by `SMC 0x82000700` mode 11 `CP_BOOT_EXT_BAAW`) |
 | Secure boot call | mode, sizes | mode 0 is OR'ed with the CP base (`use_mem_map_on_cp = 1`) |
 | Extra channels | – | `ipc_loopback0` 244 (after `umts_dm0`), `smd4` 33, `umts_ciq0` 26 (at the end): link IDs follow the DT order |
@@ -69,9 +69,18 @@ secure monitor; everything else is a plain PMU register.
 - `cp_rmem1` 0x8_9000_0000, 0xa00_0000: IPC +0x0 (0x80_0000), PKTPROC
   +0x80_0000 (0x100_0000), PKTPROC_UL +0x180_0000 (0x100_0000), L2B
   +0x280_0000 (0x560_0000), BTL +0x7e0_0000 (0x200_0000)
-- IPC region layout: cmsg +0xc0, capability +0xa0, clock table +0x200,
-  buffer descriptors +0x800, srinfo +0xf800 (0x800); legacy FMT queues at
-  +0x1000 (0x1000 each), legacy RAW at +0x3000 (TX 0x1fd000, RX 0x200000)
+- IPC region layout: magic +0x0, access +0x4, legacy FMT head/tail
+  +0x10…+0x1c, legacy RAW head/tail +0x20…+0x2c; offset table +0x60
+  (cmsg 0xc0), +0x64 (srinfo 0xf800), +0x68 (clock table 0x200), +0x6c
+  (buffer descriptors 0x800), +0x70 (capability 0xa0); capabilities
+  +0xa0…+0xac (AP ones are 0); cmsg +0xc0; clock table +0x200; SBD
+  descriptors +0x800; srinfo +0xf800 (0x800); legacy FMT queues at +0x1000
+  (0x1000 each), legacy RAW at +0x3000 (TX 0x1fd000, RX 0x200000)
+- Before the CP boots: AP2CP_CFG (0x1402_0000) is written 1 and must read
+  back 1; the offset table is written and the cmsg words and capabilities
+  are cleared (vendor `init_control_messages`)
+- Note: `cp_rmem` is also the carve-out the kexec payload uses. Booting the
+  CP and kexec at the same time is not supported.
 - pktproc: CP side base 0x5080_0000 (UL 0x5180_0000), info 0x100, desc
   0xfff00, buffers from +0x100000, max packet 0x800, NAPI
 
@@ -88,9 +97,27 @@ secure monitor; everything else is a plain PMU register.
 
 ## Plan
 
-1. Port `samsung-shannon.c` to the S21 hardware layer (power table, two-part
-   CP_CTRL SMC, the cp-mailbox with IRQ groups, DRAM_V2 control messages,
-   the S21 channel table) as a module; compile only.
+1. **Done (2026-12-27), compile-tested only.** `samsung-shannon.c` is
+   ported to the S21 hardware layer: `kernel/drivers/shannon/samsung-shannon.c`,
+   built as `samsung-shannon-e2100.ko` only with `O1S_MODEM=1`
+   (`O1S_MODEM=1 tools/build.sh`), which also adds CONFIG_WWAN and the DT
+   node (`#ifdef O1S_MODEM` in the DTS; the default DTB is unchanged).
+   Compiles against 7.4 with W=1 and no warnings. It has never run on a
+   phone.
+   - Kept from the S8+ driver: its user-space interface (device names, boot
+     ioctls, framing), the SBD rings (the S21 descriptor layout is
+     identical), legacy queues, rmnet, the WWAN AT port.
+   - New for the S21: the PMU sequences above; status words in the cmsg
+     area; the offset table and AP2CP_CFG write; two carve-outs (images in
+     `cp_rmem`, IPC in `cp_rmem1`); secure boot modes 0/1/2/7 with the
+     signature retry loop and the PKTPROC BAAW call; IRQ_CP2AP_ACTIVE = 3;
+     LCD status after boot; `ds_det` module parameter (default 0, single
+     SIM); the S21 channel table (with `umts_cass` and `ipc_loopback0`;
+     the Korea/US-only `smd4` and `umts_ciq0` are left out, as the vendor
+     driver does on this model).
+   - Not done: pktproc (mobile data needs it on the S21), LLC, crash dumps.
+   - Probe makes no secure monitor call and does not power the CP; it reads
+     the PMU and clears/unmasks the AP side of the mailbox.
 2. Pull from stock Lineage (adb root, read-only): the modem partition's
    table of contents, and an strace of `cbd` booting the CP.
 3. On the phone: probe read-only, then boot the CP with `shannond`
