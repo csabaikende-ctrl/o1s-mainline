@@ -220,3 +220,43 @@ missing glob failed the list under `pipefail`, and the DT search looked at
   - clocks `gate_spi_clk` (0x6df) and `ipclk_spi` (0x6f1) on the
     clock-controller at 0x1A330000
   - supply `VDD_BTP_1P8` = S2MPS23 LDO24
+
+## How the S10+ mainline port does it (checked 2026-12-27)
+
+[Redminote11tech/exynos9820-mainline-android](https://github.com/Redminote11tech/exynos9820-mainline-android)
+(Galaxy S10+, Exynos 9820, Linux 7.2 under the stock Android 16) claims full
+enrollment and unlock with the same QBT2000 sensor. Not verified here: this
+comes from their README and source.
+
+- Kernel driver: Samsung's qbt2000 with GPIO descriptors, like ours. Same
+  lines (IPC gpa1-3, WUHB gpa1-1). The secure world drives SPI; Linux only
+  keeps the SPI clocks on, through the mainline `clk-exynos9820` USI00
+  clocks. It never writes the USI `SW_CONF` register.
+- Touchscreen bridge: the `s6sy761` driver calls `qbt2000_fod_event()` when
+  a touch lands on the sensor area, which feeds finger down/up into
+  `/dev/qbt2000_fd`.
+- TEEGRIS: in-tree tzdev with `CONFIG_TZDEV_DEPLOY_TZAR`. The kernel embeds
+  Samsung's `startup.tzar` (about 5 MB, committed to their repo) and uploads
+  it to the secure-world startup loader at boot. That is what the stock S10
+  kernel does too.
+- User space: the stock Android vendor partition (tzdaemon, fingerprint HAL,
+  trusted apps from `/vendor/tee`) runs unchanged on top.
+
+Why it probably does not carry over to the S21:
+- The S21 stock kernel does not deploy `startup.tzar` (`TZDEV_DEPLOY_TZAR`
+  is off in `exynos2100.config` and `o1s.config`; it is TEEGRIS 4). On the
+  S21 the bootloader side handles it, and t2s found that uploading it from
+  Linux panics EL3 userboot.
+- t2s's blocker is the EL3 check on file-based trusted apps, which the S10
+  port never hits because its firmware takes the stock path.
+
+What is worth taking:
+- Keep the sensor's SPI clocks on. That needs a driver for the S21's
+  0x1a330000 clock controller (gate 0x6df, IP clock 0x6f1), which this port
+  lacks. Never write `SW_CONF`.
+- A touchscreen bridge into `qbt2000-o1s` (our touch driver would call it).
+- Run the stock vendor TEE stack unchanged instead of a rewritten client.
+  On this port that would mean tzdaemon and the fingerprint HAL inside the
+  Droidloom Android container, with `/dev/tzdev` and `/dev/qbt2000_*`
+  passed in. Untested idea; the EL3 check may still refuse.
+- Never commit `startup.tzar` or other Samsung TEE blobs here.

@@ -211,3 +211,45 @@ repositório traz agora:
 Verificado só no PC: os módulos compilam e as variantes do DTB compilam.
 Nada foi carregado no celular. Se um dia for, lembre o resultado do t2s: o
 LDO24 e o probe funcionaram lá, mas o app confiável não pôde ser carregado.
+
+## Como o porte mainline do S10+ faz (verificado em 27/12/2026)
+
+[Redminote11tech/exynos9820-mainline-android](https://github.com/Redminote11tech/exynos9820-mainline-android)
+(Galaxy S10+, Exynos 9820, Linux 7.2 sob o Android 16 original) afirma
+cadastro e desbloqueio completos com o mesmo sensor QBT2000. Não verificado
+aqui: vem do README e do código deles.
+
+- Driver do kernel: o qbt2000 da Samsung com descritores de GPIO, como o
+  nosso. Mesmas linhas (IPC gpa1-3, WUHB gpa1-1). O mundo seguro controla o
+  SPI; o Linux só mantém os clocks do SPI ligados, pelos clocks USI00 do
+  `clk-exynos9820` mainline. Nunca escreve o registrador `SW_CONF` do USI.
+- Ponte da tela de toque: o driver `s6sy761` chama `qbt2000_fod_event()`
+  quando um toque cai na área do sensor, o que alimenta dedo
+  encostado/levantado em `/dev/qbt2000_fd`.
+- TEEGRIS: tzdev na árvore com `CONFIG_TZDEV_DEPLOY_TZAR`. O kernel embute o
+  `startup.tzar` da Samsung (uns 5 MB, no repositório deles) e o envia ao
+  carregador de inicialização do mundo seguro no boot. O kernel original do
+  S10 faz o mesmo.
+- Espaço do usuário: a partição vendor original do Android (tzdaemon, HAL de
+  digital, apps confiáveis de `/vendor/tee`) roda sem mudanças por cima.
+
+Por que provavelmente não vale para o S21:
+- O kernel original do S21 não envia o `startup.tzar` (`TZDEV_DEPLOY_TZAR`
+  está desligado em `exynos2100.config` e `o1s.config`; é TEEGRIS 4). No S21
+  o lado do bootloader cuida disso, e o t2s viu que enviá-lo pelo Linux
+  causa pânico no userboot do EL3.
+- O bloqueio do t2s é a checagem do EL3 nos apps confiáveis em arquivo, que
+  o porte do S10 nunca encontra porque o firmware dele segue o caminho
+  original.
+
+O que vale aproveitar:
+- Manter os clocks do SPI do sensor ligados. Isso precisa de um driver para
+  o controlador de clock 0x1a330000 do S21 (gate 0x6df, clock IP 0x6f1), que
+  este porte não tem. Nunca escrever o `SW_CONF`.
+- Uma ponte da tela de toque para o `qbt2000-o1s` (nosso driver de toque a
+  chamaria).
+- Rodar a pilha TEE original do vendor sem mudanças em vez de um cliente
+  reescrito. Neste porte isso seria o tzdaemon e o HAL de digital dentro do
+  contêiner Android do Droidloom, com `/dev/tzdev` e `/dev/qbt2000_*`
+  repassados. Ideia não testada; a checagem do EL3 ainda pode recusar.
+- Nunca colocar o `startup.tzar` nem outros blobs TEE da Samsung aqui.
