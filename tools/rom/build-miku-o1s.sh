@@ -33,6 +33,8 @@ METADATA_ENC=${METADATA_ENC:-false}
 VARIANT=${VARIANT:-userdebug}
 RELEASE=${RELEASE:-bp4a}
 JOBS=${JOBS:-$(nproc)}
+# Shared servers: do not take more than half of the cores by default.
+[ -n "${JOBS_SET:-}" ] || { [ "$JOBS" -gt 48 ] && JOBS=48; }
 MANIFEST=https://github.com/Miku-Picked-UI/manifesto
 BRANCH=picked-16
 MINE=https://github.com/csabaikende-ctrl
@@ -49,7 +51,14 @@ step_setup() {
   local mem; mem=$(awk '/MemTotal/{print int($2/1048576)}' /proc/meminfo)
   [ "$mem" -ge 30 ] || echo "WARNING: $mem GB RAM; 32 GB or more is recommended (add swap if the build gets killed)"
   echo "$(nproc) cores, ${mem} GB RAM, ${free} GB free"
-  if command -v apt-get >/dev/null; then
+  local need=(repo git git-lfs python3 ccache bc bison flex gperf zip unzip curl rsync xsltproc lz4 java openssl make gcc g++)
+  local missing=() c
+  for c in "${need[@]}"; do command -v "$c" >/dev/null || missing+=("$c"); done
+  if [ ${#missing[@]} -eq 0 ]; then
+    echo "build tools: all there"
+  elif ! sudo -n true 2>/dev/null && [ "${ASK_SUDO:-0}" != 1 ]; then
+    fail "missing: ${missing[*]} and no passwordless sudo. Ask the server admin, or rerun with ASK_SUDO=1"
+  elif command -v apt-get >/dev/null; then
     sudo apt-get update -q
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q bc bison build-essential ccache curl \
       flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32readline-dev \
@@ -61,11 +70,27 @@ step_setup() {
   else
     fail "unknown distribution: install the LineageOS build packages and repo by hand"
   fi
-  git lfs install --skip-repo >/dev/null
+  git lfs install --skip-repo >/dev/null 2>&1 || true
   git config --global user.name >/dev/null || git config --global user.name "o1s builder"
   git config --global user.email >/dev/null || git config --global user.email "o1s-builder@localhost"
   git config --global color.ui false
 }
+
+# repo tool: the server's own by default. OFFICIAL_REPO=1 uses Google's
+# launcher and git-repo instead (installed to ~/.local/bin).
+if [ "${OFFICIAL_REPO:-0}" = 1 ]; then
+  export REPO_URL=${REPO_URL:-https://gerrit.googlesource.com/git-repo}
+  export REPO_REV=${REPO_REV:-stable}
+  if [ ! -x "$HOME/.local/bin/repo" ]; then
+    mkdir -p "$HOME/.local/bin"
+    curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/.local/bin/repo.new" \
+      && chmod +x "$HOME/.local/bin/repo.new" && mv "$HOME/.local/bin/repo.new" "$HOME/.local/bin/repo"
+  fi
+  export PATH=$HOME/.local/bin:$PATH
+fi
+
+# Android's build opens many files at once.
+ulimit -n "$(ulimit -Hn)" 2>/dev/null || true
 
 step_sync() {
   say "source: $MANIFEST ($BRANCH) + o1s forks"

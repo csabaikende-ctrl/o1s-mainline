@@ -23,6 +23,7 @@
 #   tools/setup.sh            full setup (asks questions, then builds)
 #   tools/setup.sh finish     after the phone's first Linux boot: SSH key,
 #                             sensor hub, thermal throttling, Bluetooth address
+#   tools/setup.sh finish --all   the same plus Steam and Vulkan (PanVK)
 #   tools/setup.sh check      only the PC checks and fixes
 #   tools/setup.sh --reset    forget answers and finished steps, then set up
 #
@@ -543,12 +544,19 @@ do_finish() {
   fi
   tools/install-thermald.sh || note "thermal throttling install failed"
   tools/install-bt-address.sh || note "Bluetooth address service install failed"
+  if [ "${1:-}" = --all ]; then
+    head1 "Steam (native ARM64 client + x86 support, 30-60 min)"
+    tools/steam/install-steam.sh || note "Steam install failed (see above)"
+    head1 "Vulkan (PanVK v9, built on the phone, 30-60 min)"
+    { tools/build-panvk-v9.sh deps && tools/build-panvk-v9.sh build && tools/build-panvk-v9.sh follow \
+        && tools/build-panvk-v9.sh install; } || note "Vulkan build/install failed (tools/build-panvk-v9.sh status)"
+  fi
   ok "done; reboot the phone once so everything starts cleanly"
 }
 
 # ===================================================================
 case "${1:-}" in
-  finish) do_finish; exit 0 ;;
+  finish) do_finish "${2:-}"; exit 0 ;;
   check) check_and_fix_pc; host_check; exit 0 ;;
   ""|setup) ;;
   -h|--help) sed -n '2,/^set -uo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;

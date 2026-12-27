@@ -18,7 +18,14 @@ KERNEL_LLVM=${KERNEL_LLVM:-0}
 
 [ -f "$STOCK" ] || { echo "ERROR: base boot image not found at $STOCK (set STOCK=...)"; exit 1; }
 [ "$(grep -c 's21 probe stub' "$STOCK" || true)" = 0 ] || { echo "ERROR: $STOCK already contains the stub"; exit 1; }
-command -v "${CROSS_USER}gcc" >/dev/null || { echo "ERROR: ${CROSS_USER}gcc not found (set CROSS_USER=...)"; exit 1; }
+# The boot init is freestanding C: a GNU cross gcc, or clang + lld.
+if command -v "${CROSS_USER}gcc" >/dev/null; then
+  INIT_CC=("${CROSS_USER}gcc" -fno-tree-loop-distribute-patterns); INIT_STRIP="${CROSS_USER}strip"
+elif command -v clang >/dev/null && command -v ld.lld >/dev/null && command -v llvm-strip >/dev/null; then
+  INIT_CC=(clang --target=aarch64-linux-gnu -fuse-ld=lld); INIT_STRIP=llvm-strip
+else
+  echo "ERROR: neither ${CROSS_USER}gcc nor clang/lld/llvm-strip found (set CROSS_USER=...)"; exit 1
+fi
 command -v dtc >/dev/null || { echo "ERROR: dtc not found"; exit 1; }
 command -v python3 >/dev/null || { echo "ERROR: python3 not found"; exit 1; }
 
@@ -38,10 +45,10 @@ case "$O1S_GADGET" in
   cdc) INIT_DEFS=(-DO1S_LEGACY_GADGET) ;;
   *) echo "ERROR: O1S_GADGET must be ncm or cdc"; exit 1 ;;
 esac
-"${CROSS_USER}gcc" "${INIT_DEFS[@]}" -static -nostdlib -ffreestanding -fno-builtin -fno-stack-protector \
-  -fno-tree-loop-distribute-patterns -O1 -Wall -Wl,--build-id=none \
+"${INIT_CC[@]}" "${INIT_DEFS[@]}" -static -nostdlib -ffreestanding -fno-builtin -fno-stack-protector \
+  -O1 -Wall -Wl,--build-id=none \
   -o artifacts/init rootfs/init.c
-"${CROSS_USER}strip" artifacts/init
+"$INIT_STRIP" artifacts/init
 
 # 3. Ensure arm64 static busybox exists in artifacts/busybox
 if [ ! -f artifacts/busybox ]; then
