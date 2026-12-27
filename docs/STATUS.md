@@ -21,7 +21,7 @@ ARM with the Denial Mobile shell.
 - Battery, charging, thermal throttling (`o1s-thermald`)
 - Android apps and Google Play (Droidloom), Steam (native ARM64 client, Big Picture)
 - Remote access: SSH over USB or Tailscale. wayvnc works only in the Phosh session: under Denial it exits at start ("Virtual Pointer protocol not supported by compositor") and restarts in a loop
-- Reboot to Android and to download mode (`reboot-mode` DT node)
+- Reboot to Android from the app grid (tested 27/12/2026); download mode via `o1s-reboot download` (`reboot-mode` DT node)
 - Vibrator: MAX77705 haptic over the Exynos PWM, with the PERIC0 PWM clock gate turned on at
   boot (`docs/VIBRATOR.md`; confirmed with `tools/haptics/test-vibrator.sh` on 2026-12-26)
 
