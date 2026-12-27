@@ -99,6 +99,14 @@ the S21 (o1s).
 - **Vulkan app:** `panvk-run vkcube`.
 - **Steam:** `tools/steam/install-steam.sh` from the PC (about 3-4 GB, 30-60
   minutes once). Then open "Steam" in the app grid.
+- **Vulkan for x86 games (experimental, untested with a game):** x86 games run
+  through Valve's FEX-Emu, and by default their Vulkan goes to the x86 Mesa in
+  FEX's RootFS. With PanVK installed (`tools/build-panvk-v9.sh`), put
+  `o1s-fex-vk %command%` into a game's launch options (Steam: game ->
+  Properties -> Launch Options). FEX's Vulkan thunks then send the game's
+  Vulkan calls to PanVK. 64-bit games only (FEX ships no 32-bit Vulkan thunk).
+  On the phone, `o1s-fex-vk --check` shows what it found. If anything is
+  missing it runs the game unchanged; `O1S_FEX_VK=0` turns it off.
 - **Screen recording (from the PC):** `tools/phone-record.sh`.
 - **Shell choice:** `echo phosh | sudo tee /etc/o1s-shell` (or `denial`,
   `auto`), then reboot. `o1s-shell-select.service` reads it once per boot

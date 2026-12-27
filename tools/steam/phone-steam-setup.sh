@@ -163,6 +163,10 @@ if [ "$STEAM_FEX" = 1 ]; then
   sudo ln -sfn "$R" /usr/share/guestos/fex-mesa
   mkdir -p "$HOME/.fex-emu"
   [ -f "$HOME/.fex-emu/Config.json" ] || printf '{\n  "Config": {\n    "RootFS": "Ubuntu_24_04"\n  }\n}\n' > "$HOME/.fex-emu/Config.json"
+  # Opt-in per game (launch options: o1s-fex-vk %command%): x86 Vulkan
+  # through FEX's thunks to PanVK instead of the RootFS's x86 Mesa.
+  sudo install -m755 "$(dirname "$0")/o1s-fex-vk" /usr/local/bin/o1s-fex-vk
+  echo "Vulkan thunks: /usr/local/bin/o1s-fex-vk (o1s-fex-vk --check)"
 fi
 
 step "5/5 App grid"

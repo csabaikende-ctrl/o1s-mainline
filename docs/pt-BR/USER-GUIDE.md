@@ -103,6 +103,15 @@ aparelho que não seja o S21 (o1s).
 - **App Vulkan:** `panvk-run vkcube`.
 - **Steam:** `tools/steam/install-steam.sh` a partir do PC (cerca de 3-4 GB,
   30-60 minutos uma vez). Depois abra "Steam" na grade de apps.
+- **Vulkan para jogos x86 (experimental, ainda não testado com um jogo):** os
+  jogos x86 rodam pelo FEX-Emu da Valve e, por padrão, o Vulkan deles vai para
+  o Mesa x86 do RootFS do FEX. Com o PanVK instalado
+  (`tools/build-panvk-v9.sh`), coloque `o1s-fex-vk %command%` nas opções de
+  inicialização do jogo (Steam: jogo -> Propriedades -> Opções de
+  inicialização). Os thunks de Vulkan do FEX passam então as chamadas Vulkan
+  do jogo para o PanVK. Só jogos de 64 bits (o FEX não traz thunk de Vulkan de
+  32 bits). No aparelho, `o1s-fex-vk --check` mostra o que ele encontrou. Se
+  faltar algo, o jogo roda sem mudanças; `O1S_FEX_VK=0` desliga.
 - **Gravar a tela (pelo PC):** `tools/phone-record.sh`.
 - **Escolha do shell:** `echo phosh | sudo tee /etc/o1s-shell` (ou `denial`,
   `auto`) e reinicie. O `o1s-shell-select.service` lê isso uma vez por boot e

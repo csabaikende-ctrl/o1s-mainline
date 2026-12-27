@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0
+"""o1s-fex-vk - run an x86 Steam game with FEX Vulkan thunks on PanVK.
+
+Steam launch options of a game:   o1s-fex-vk %command%
+Check what it would use:          o1s-fex-vk --check
+
+x86 games run through Valve's FEX-Emu compatibility tool. Without thunks
+their Vulkan calls go to the x86 Mesa inside FEX's RootFS. With thunks
+(ThunksDB_Vulkan:1, read by FEX-Emu's fex-compat-tool) the x86 libvulkan is
+replaced by FEX's guest thunk, which forwards every call to the phone's
+native AArch64 Vulkan loader, and from there to PanVK (/opt/panvk-v9).
+
+Inside the Steam Linux Runtime container (pressure-vessel) the native loader
+only sees the runtime's x86 driver list, so this also:
+  - writes a copy of FEX-Emu's emulator.json whose container_environment
+    points VK_DRIVER_FILES at the PanVK ICD (and enables PanVK), with the
+    tool's relative paths made absolute, and selects it through
+    PRESSURE_VESSEL_EMULATOR (Steam rewrites STEAM_COMPAT_EMULATOR);
+  - exposes /opt/panvk-v9 and that copy read-only in the container.
+
+Anything missing (PanVK, FEX-Emu, its thunk libraries) prints a warning
+and runs the game unchanged. O1S_FEX_VK=0 also turns it off.
+"""
+import hashlib
+import json
+import os
+import sys
+
+PANVK_ICD = "/opt/panvk-v9/share/vulkan/icd.d/panfrost_icd.aarch64.json"
+PANVK_DIR = "/opt/panvk-v9"
+STEAM_ROOTS = ("~/.local/share/Steam", "~/.steam/root", "~/.steam/steam")
+STRIP_LAYERS = ("VK_LAYER_VALVE_rpo", "VK_LAYER_VALVE_fdm_injection")
+
+
+def say(msg):
+    print(f"o1s-fex-vk: {msg}", file=sys.stderr, flush=True)
+
+
+def is_fex_tool(d):
+    return bool(d) and os.path.isfile(os.path.join(d, "emulator.json")) \
+        and os.path.isfile(os.path.join(d, "fex-compat-tool"))
+
+
+def find_fex_tool(argv, search_default):
+    # The command line Steam hands to launch options contains the tool.
+    for a in argv:
+        if os.path.basename(a) in ("fex-compat-tool", "FEXCompatTool"):
+            d = os.path.dirname(os.path.abspath(a))
+            if is_fex_tool(d):
+                return d
+    for d in os.environ.get("STEAM_COMPAT_TOOL_PATHS", "").split(":"):
+        if is_fex_tool(d):
+            return d
+    if search_default:
+        for r in STEAM_ROOTS:
+            d = os.path.join(os.path.expanduser(r), "steamapps/common/FEX-Emu")
+            if is_fex_tool(d):
+                return os.path.realpath(d)
+    return None
+
+
+def thunk_dirs(tool):
+    host = os.path.join(tool, "usr/lib/aarch64-linux-gnu/fex-emu/HostThunks")
+    guest = os.path.join(tool, "usr/share/fex-emu/GuestThunks")
+    try:
+        with open(os.path.join(tool, "ConfigTemplate.json")) as f:
+            cfg = json.load(f).get("Config", {})
+        host = cfg.get("ThunkHostLibs", host).replace("@FEX_COMPAT_TOOL@", tool)
+        guest = cfg.get("ThunkGuestLibs", guest).replace("@FEX_COMPAT_TOOL@", tool)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return host, guest
+
+
+def absolutize(value, tool):
+    """Turn the manifest's tool-relative paths ("./usr/bin/FEX") absolute,
+    since the copy lives in another directory."""
+    if isinstance(value, str) and value.startswith("./"):
+        return os.path.join(tool, value[2:])
+    if isinstance(value, list):
+        return [absolutize(v, tool) for v in value]
+    return value
+
+
+def state_dir():
+    base = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+    d = os.path.join(base, "o1s-fex-vk")
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    if os.path.islink(d) or not os.path.isdir(d):
+        raise OSError(f"{d} is not a plain directory")
+    return d
+
+
+def write_manifest(tool):
+    with open(os.path.join(tool, "emulator.json")) as f:
+        man = json.load(f)
+    emu = man["emulator_v0"]
+    for k in ("argv", "container_argv", "main_argv", "server_argv"):
+        if k in emu:
+            emu[k] = absolutize(emu[k], tool)
+    env = emu.setdefault("container_environment", {})
+    env["VK_DRIVER_FILES"] = PANVK_ICD
+    env["VK_ICD_FILENAMES"] = PANVK_ICD
+    env["PAN_I_WANT_A_BROKEN_VULKAN_DRIVER"] = "1"
+    data = json.dumps(man, indent=2, sort_keys=True) + "\n"
+    d = state_dir()
+    path = os.path.join(d, "emulator-%s.json" % hashlib.sha256(data.encode()).hexdigest()[:12])
+    if not os.path.isfile(path):
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "w") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    return d, path
+
+
+def append_list(var, value, sep):
+    cur = os.environ.get(var, "")
+    if value not in cur.split(sep):
+        os.environ[var] = f"{cur}{sep}{value}" if cur else value
+
+
+def check():
+    ok = True
+    print(f"PanVK ICD:   {PANVK_ICD} {'ok' if os.path.isfile(PANVK_ICD) else 'MISSING (tools/build-panvk-v9.sh install)'}")
+    ok &= os.path.isfile(PANVK_ICD)
+    tool = find_fex_tool([], True)
+    print(f"FEX-Emu:     {tool or 'MISSING (start any x86 game once, Steam downloads it)'}")
+    if not tool:
+        return 1
+    try:
+        with open(os.path.join(tool, "VERSIONS.txt")) as f:
+            print("             " + f.readline().strip())
+    except OSError:
+        pass
+    host, guest = thunk_dirs(tool)
+    for p in (os.path.join(host, "libvulkan-host.so"), os.path.join(guest, "libvulkan-guest.so")):
+        e = os.path.isfile(p)
+        ok &= e
+        print(f"thunk:       {p} {'ok' if e else 'MISSING'}")
+    if ok:
+        _, path = write_manifest(tool)
+        print(f"manifest:    {path}")
+        print("ready: put  o1s-fex-vk %command%  into a game's launch options")
+    return 0 if ok else 1
+
+
+def main(argv):
+    if argv[:1] == ["--check"]:
+        return check()
+    if argv[:1] in (["-h"], ["--help"]) or not argv:
+        print(__doc__.strip())
+        return 0 if argv else 2
+    cmd = argv
+    if os.environ.get("O1S_FEX_VK", "1") == "0":
+        say("off (O1S_FEX_VK=0)")
+    elif not os.path.isfile(PANVK_ICD):
+        say(f"no PanVK at {PANVK_ICD}: running without Vulkan thunks")
+    else:
+        tool = find_fex_tool(cmd, False)
+        if not tool:
+            say("no FEX-Emu in this launch (native game?): running unchanged")
+        else:
+            host, guest = thunk_dirs(tool)
+            if not (os.path.isfile(os.path.join(host, "libvulkan-host.so"))
+                    and os.path.isfile(os.path.join(guest, "libvulkan-guest.so"))):
+                say(f"FEX-Emu at {tool} has no Vulkan thunks: running without them")
+            else:
+                try:
+                    d, man = write_manifest(tool)
+                except (OSError, ValueError, KeyError) as e:
+                    say(f"cannot prepare the emulator manifest ({e}): running without thunks")
+                else:
+                    os.environ.setdefault("PRESSURE_VESSEL_EMULATOR", man)
+                    append_list("PRESSURE_VESSEL_FILESYSTEMS_RO", PANVK_DIR, ":")
+                    append_list("PRESSURE_VESSEL_FILESYSTEMS_RO", d, ":")
+                    fexcfg = os.environ.get("STEAM_COMPAT_FEX_CONFIG", "")
+                    if "ThunksDB_Vulkan:" not in fexcfg:
+                        append_list("STEAM_COMPAT_FEX_CONFIG", "ThunksDB_Vulkan:1", ",")
+                    # Valve's x86 layers cannot load into the native loader.
+                    os.environ.setdefault("ENABLE_VK_LAYER_VALVE_steam_fossilize_1", "0")
+                    layers = [l for l in os.environ.get("VK_INSTANCE_LAYERS", "").split(":")
+                              if l and l not in STRIP_LAYERS]
+                    if layers:
+                        os.environ["VK_INSTANCE_LAYERS"] = ":".join(layers)
+                    else:
+                        os.environ.pop("VK_INSTANCE_LAYERS", None)
+                    say(f"Vulkan thunks on: FEX {tool} -> PanVK")
+    try:
+        os.execvp(cmd[0], cmd)
+    except OSError as e:
+        say(f"cannot run {cmd[0]}: {e}")
+        return 127
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

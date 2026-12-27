@@ -9,5 +9,5 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 PHONE=${PHONE:-user@10.21.0.2}
 KEY=(-i "$HOME/.ssh/o1s_phone" -o IdentitiesOnly=yes)
 ssh "${KEY[@]}" "$PHONE" 'rm -rf /tmp/o1s-steam && mkdir -p /tmp/o1s-steam'
-scp -q -r "${KEY[@]}" "$HERE/phone-steam-setup.sh" "$HERE/gtk2" "$PHONE:/tmp/o1s-steam/"
+scp -q -r "${KEY[@]}" "$HERE/phone-steam-setup.sh" "$HERE/o1s-fex-vk" "$HERE/gtk2" "$PHONE:/tmp/o1s-steam/"
 ssh -t "${KEY[@]}" "$PHONE" "STEAM_FEX=${STEAM_FEX:-1} bash /tmp/o1s-steam/phone-steam-setup.sh; rc=\$?; rm -rf /tmp/o1s-steam; exit \$rc"
