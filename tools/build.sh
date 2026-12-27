@@ -45,6 +45,11 @@ O1S_GADGET=${O1S_GADGET:-ncm}
 # kernels and DTBs are unchanged. See docs/MODEM.md.
 O1S_MODEM=${O1S_MODEM:-0}
 case "$O1S_MODEM" in 0|1) ;; *) echo "ERROR: O1S_MODEM must be 0 or 1"; exit 1 ;; esac
+# Fingerprint: O1S_FINGERPRINT=1 adds the sensor and its LDO24 supply to the
+# DTB (research only, see docs/FINGERPRINT-NOTES.md). The qbt2000-o1s and
+# tzdev modules are built separately by tools/fingerprint/build-fp-modules.sh.
+O1S_FINGERPRINT=${O1S_FINGERPRINT:-0}
+case "$O1S_FINGERPRINT" in 0|1) ;; *) echo "ERROR: O1S_FINGERPRINT must be 0 or 1"; exit 1 ;; esac
 case "$O1S_GADGET" in
   ncm) INIT_DEFS=() ;;
   cdc) INIT_DEFS=(-DO1S_LEGACY_GADGET) ;;
@@ -289,7 +294,8 @@ rm -rf -- ../artifacts/modroot
 "${M[@]}" INSTALL_MOD_PATH=../artifacts/modroot INSTALL_MOD_STRIP=1 modules_install >/dev/null
 
 echo "== Building DTB ($DTB)"
-DTS_DEFS=(); [ "$O1S_MODEM" = 1 ] && DTS_DEFS=(-DO1S_MODEM)
+DTS_DEFS=(); [ "$O1S_MODEM" = 1 ] && DTS_DEFS+=(-DO1S_MODEM)
+[ "$O1S_FINGERPRINT" = 1 ] && DTS_DEFS+=(-DO1S_FINGERPRINT)
 gcc -E -nostdinc -undef -x assembler-with-cpp "${DTS_DEFS[@]}" -I include -I scripts/dtc/include-prefixes \
   ../kernel/dts/exynos2100-o1s.dts | dtc -I dts -O dtb -o "../$DTB" -
 

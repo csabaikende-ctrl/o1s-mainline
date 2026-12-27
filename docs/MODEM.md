@@ -174,7 +174,22 @@ secure monitor; everything else is a plain PMU register.
      descriptor and 3852 for the read/write pointers). For `shannond` this
      means: re-init before loading, load the TOC too, and request the
      three checks in this order.
-3. On the phone: probe read-only, then boot the CP with `shannond`
-   (AT and IPC only, no data).
+   **Daemon written (2026-12-27):** `tools/modem/o1s-modemd.py` is our own
+   boot daemon (the S8+ `shannond.py` has no license, so none of it is
+   copied). It boots the CP in the order above, serves NV reads and writes
+   from a working copy, and passes AT commands through a UNIX socket:
+   - `o1s-modemd.py plan`: prints the radio TOC and the boot steps without
+     touching anything.
+   - `o1s-modemd.py prepare-nv`: copies `nv_data.bin` from efs, mounted
+     read-only with `noload`. Refuses to overwrite an existing copy.
+   - `o1s-modemd.py run`: boots the CP and serves RFS/AT. The radio
+     partition is opened read-only.
+   - `o1s-modemd.py at AT+CGMI`: sends one AT command to the running daemon.
+   `tools/modem/test-o1s-modemd.py` runs the boot, RFS and AT code against
+   a fake driver on a PC: the 15 boot calls match the stock kernel log
+   exactly, and the image data lands at the right offsets. It has not run
+   on the phone.
+3. On the phone: probe read-only, then boot the CP with `o1s-modemd.py run`
+   (AT and IPC only, no data). Build with `O1S_MODEM=1 tools/build.sh`.
 4. pktproc v2 for mobile data, then the ModemManager plugin from the S8+
    port.

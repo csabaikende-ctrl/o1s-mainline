@@ -1263,6 +1263,23 @@ tsp_attn_irq: tsp-attn-irq {
 			samsung,pin-pud = <1>;
 		};
 
+#ifdef O1S_FINGERPRINT
+		/* Fingerprint (stock qbt2000 default state): IPC gpa1-3 EINT no pull,
+		 * WUHB gpa1-1 EINT pull-down. The SPI pins (gpp2) belong to the
+		 * secure world and get no state here, like on stock retail builds. */
+		fp_ipc: fp-ipc {
+			samsung,pins = "gpa1-3";
+			samsung,pin-function = <0xf>;
+			samsung,pin-pud = <0>;
+		};
+
+		fp_wuhb: fp-wuhb {
+			samsung,pins = "gpa1-1";
+			samsung,pin-function = <0xf>;
+			samsung,pin-pud = <1>;
+		};
+#endif
+
 		key_volup: key-volup-pins {
 			samsung,pins = "gpa0-3";
 			samsung,pin-function = <0>;	/* input; stock used 0xf = EINT */
@@ -1750,6 +1767,20 @@ tsp_attn_irq: tsp-attn-irq {
 			regulator-boot-on;
 		};
 
+#ifdef O1S_FINGERPRINT
+		/* S2MPS23 LDO24 = fingerprint sensor 1.8 V (stock VDD_BTP_1P8). */
+		vdd_btp_1p8: vdd-btp-1p8 {
+			compatible = "o1s,s2mps23-ldo24";
+			acpm-channel = <2>;
+			pmic-type = <1>;
+			pmic-chan = <0>;
+			regulator-name = "vdd_btp_1p8";
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+			regulator-ramp-delay = <12000>;
+		};
+#endif
+
 		/* S2MPS23 LDO26 = NFC pvdd 1.8 V (stock nfc_pvdd-supply). */
 		nfc_pvdd: nfc-pvdd {
 			compatible = "t2s,s2mps23-ldo26";
@@ -2185,6 +2216,29 @@ tsp_attn_irq: tsp-attn-irq {
 		interrupts = <GIC_SPI 868 IRQ_TYPE_LEVEL_HIGH>,
 			     <GIC_SPI 869 IRQ_TYPE_LEVEL_HIGH>;
 	};
+
+#ifdef O1S_FINGERPRINT
+	/*
+	 * QBT2608 ultrasonic fingerprint sensor, values from the stock live
+	 * device tree (/samsung_mobile_device/qbt2000). Bound by the
+	 * qbt2000-o1s module. Stock also lists the SPI clocks (gate_spi_clk
+	 * 0x6df, ipclk_spi 0x6f1 on the 0x1a330000 controller); this port has
+	 * no driver for that controller, so they are left out and the module
+	 * treats them as optional. Nothing here touches SPI2/USI2.
+	 */
+	fingerprint {
+		compatible = "qcom,qbt2000";
+		pinctrl-names = "default";
+		pinctrl-0 = <&fp_ipc &fp_wuhb>;
+		ipc-gpios = <&gpa1 3 GPIO_ACTIVE_HIGH>;
+		wuhb-gpios = <&gpa1 1 GPIO_ACTIVE_HIGH>;
+		vdd-btp-supply = <&vdd_btp_1p8>;
+		spi-max-frequency = <35000000>;
+		samsung,chipid = "QBT2608";
+		samsung,modelinfo = "G99X";
+		samsung,position = "31.12,0.00,7.50,8.25,14.80,14.80,13.00,13.00,5.00";
+	};
+#endif
 
 	/* Motor boost enable (stock motor-boost-en: gpm18-0, driven high) */
 	vib_boost: regulator-vib-boost {

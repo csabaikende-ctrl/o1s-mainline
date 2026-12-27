@@ -156,6 +156,19 @@ static const struct regulator_desc o1s_s2mps23_ldo27_desc = {
 	.enable_time = 1000,
 };
 
+/* LDO24: same type as LDO25 (700 mV + 25 mV steps), stock VDD_BTP_1P8 */
+static const struct regulator_desc o1s_s2mps23_ldo24_desc = {
+	.name = "vdd_btp_1p8",
+	.of_match = "vdd-btp-1p8",
+	.ops = &t2s_ldo25_ops,
+	.type = REGULATOR_VOLTAGE,
+	.owner = THIS_MODULE,
+	.min_uV = LDO25_MIN_UV,
+	.uV_step = LDO25_STEP_UV,
+	.n_voltages = LDO25_N_VOLTAGES,
+	.enable_time = 1000,
+};
+
 static const struct regulator_desc o1s_s2mps24_ldo21_desc = {
 	.name = "tsp_avdd",
 	.of_match = "tsp-avdd",
@@ -184,6 +197,13 @@ static const struct t2s_ldo_cfg cfg_o1s_ldo27 = {
 	.ctrl_reg = 0x5f,
 	.default_pmic_chan = 0,
 	.desc = &o1s_s2mps23_ldo27_desc,
+};
+
+/* S2MPS23_PMIC_REG_L24CTRL = 0x5c (stock s2mps23-regulator.h) */
+static const struct t2s_ldo_cfg cfg_o1s_ldo24 = {
+	.ctrl_reg = 0x5c,
+	.default_pmic_chan = 0,
+	.desc = &o1s_s2mps23_ldo24_desc,
 };
 
 static const struct t2s_ldo_cfg cfg_o1s_ldo21 = {
@@ -243,6 +263,7 @@ static const struct of_device_id t2s_ldo25_of_match[] = {
 	{ .compatible = "t2s,s2mps23-ldo25", .data = &cfg_ldo25 },
 	{ .compatible = "t2s,s2mps23-ldo26", .data = &cfg_ldo26 },
 	{ .compatible = "o1s,s2mps23-ldo27", .data = &cfg_o1s_ldo27 },
+	{ .compatible = "o1s,s2mps23-ldo24", .data = &cfg_o1s_ldo24 },
 	{ .compatible = "o1s,s2mps24-ldo21", .data = &cfg_o1s_ldo21 },
 	{ }
 };

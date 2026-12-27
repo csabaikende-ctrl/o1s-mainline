@@ -2,8 +2,9 @@
 
 > 🇺🇸 [English](../FINGERPRINT-NOTES.md)
 
-Status: só pesquisa, muito provavelmente bloqueada (veja abaixo). Os drivers do
-kernel qbt2000 e tzdev compilam, e o nó TEEGRIS está na DT; nada é instalado.
+Status: só pesquisa, muito provavelmente bloqueada (veja abaixo). Os módulos
+qbt2000 e tzdev compilam (`tools/fingerprint/build-fp-modules.sh`) e o nó do
+sensor está na DT atrás de `O1S_FINGERPRINT=1`; nada é instalado nem carregado.
 Estas notas comparam o S21 com o plano de digital do r8q (Galaxy S20 FE) em
 omamobile/omamobile (`device/r8q/FINGERPRINT-PLAN.md`).
 
@@ -131,9 +132,10 @@ Nunca escreva o registrador `SW_CONF` do USI2 pelo Linux.
   do nó `qbt2000` da árvore de dispositivos ao vivo (bancos de GPIO reais e a
   alimentação `VDD_BTP_1P8`; a DTS original só tem phandles não resolvidos).
   Sem debugfs, sem efs, sem dispositivos de bloco.
-- Ainda falta antes de um primeiro teste: um nó `qbt2000` na DTS (precisa do
-  nó ao vivo da cópia) e o cliente TEE do espaço do usuário. O porte do
-  `tzdev` e o nó do TEEGRIS estão prontos (abaixo).
+- Feito (27/12/2026): o nó `qbt2000` na DTS, a partir do nó ao vivo (veja
+  "No repositório" abaixo). Ainda falta antes de um primeiro teste: o cliente
+  TEE do espaço do usuário. O porte do `tzdev` e o nó do TEEGRIS estão
+  prontos (abaixo).
 
 ## Porte do tzdev (driver de kernel do TEEGRIS), 2026-12-24
 
@@ -175,3 +177,37 @@ Antes de carregá-lo no aparelho:
   faz mal.
 - O lado do espaço do usuário (libteecl.so, tzdaemon e companhia) ainda
   precisa vir do tools/fingerprint/pull-stock-tee.sh.
+
+## No repositório (27/12/2026)
+
+O trabalho de 24/12/2026 acima existia só numa árvore `linux/` local. O que o
+repositório traz agora:
+
+- `kernel/drivers/fingerprint/qbt2000-o1s.c`: um único módulo, portado do
+  `qbt2000_common.c` da Samsung para as APIs atuais (descritores de GPIO,
+  devm, `sysfs_emit`, classe const). Mesmos `/dev/qbt2000_fd`,
+  `/dev/qbt2000_ipc`, números de ioctl e atributos em
+  `/sys/class/fingerprint/fingerprint` que o original, então o HAL original
+  poderia usá-lo. Diferenças do original:
+  - sem nó spidev: nos aparelhos de varejo o mundo seguro é dono do
+    barramento SPI.
+  - sem estados de pino do SPI: os builds de varejo originais também pulam.
+  - clocks do SPI opcionais, porque este porte não tem driver para o
+    controlador de clock 0x1a330000.
+  - sem boost de CPU e sem timer de depuração.
+  Compila com 0 avisos em W=1.
+- `kernel/drivers/tzdev/tzdev-o1s-7.4.patch`: o porte do tzdev acima como
+  patch (253 linhas, 12 arquivos) sobre o código da Samsung. Aplicado num
+  checkout limpo, reproduz exatamente a árvore de 24/12/2026.
+- `tools/fingerprint/build-fp-modules.sh`: compila `qbt2000-o1s.ko` e
+  `tzdev.ko` contra `linux/` em `artifacts/fp-modules/`. Precisa de um código
+  de kernel da Samsung para o tzdev (`SAMSUNG_KERNEL=...`). Só compila.
+- `O1S_FINGERPRINT=1 tools/build.sh` adiciona o nó do sensor ao DTB: IPC
+  gpa1-3, WUHB gpa1-1, chip QBT2608, modelo G99X, a string de posição
+  original e o LDO24 do S2MPS23 (`VDD_BTP_1P8`, registrador de controle 0x5c)
+  como alimentação. O suporte ao LDO24 foi adicionado ao
+  `t2s_s2mps23_ldo25.c`. Sem a opção, o DTB fica idêntico byte a byte.
+
+Verificado só no PC: os módulos compilam e as variantes do DTB compilam.
+Nada foi carregado no celular. Se um dia for, lembre o resultado do t2s: o
+LDO24 e o probe funcionaram lá, mas o app confiável não pôde ser carregado.

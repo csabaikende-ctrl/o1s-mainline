@@ -3,7 +3,8 @@
 > 🇧🇷 [Português](pt-BR/FINGERPRINT-NOTES.md)
 
 Status: research only, most likely blocked (see below). The qbt2000 and tzdev
-kernel drivers build, and the TEEGRIS DT node is in; nothing is installed.
+modules build (`tools/fingerprint/build-fp-modules.sh`) and the sensor's DT
+node is in behind `O1S_FINGERPRINT=1`; nothing is installed or loaded.
 These notes compare the S21 with the r8q (Galaxy S20 FE) fingerprint plan in omamobile/omamobile (`device/r8q/FINGERPRINT-PLAN.md`).
 
 ## Known blocker (read first)
@@ -117,9 +118,9 @@ write the USI2 `SW_CONF` register from Linux.
   the live `qbt2000` device tree node (real GPIO banks and the `VDD_BTP_1P8`
   supply; the stock DTS only has unresolved phandles). No debugfs, no efs,
   no block devices.
-- Still missing before a first test: a `qbt2000` DTS node (needs the live
-  node from the pull) and the user-space TEE client. The `tzdev` port and the
-  TEEGRIS node are done (below).
+- Done (2026-12-27): the `qbt2000` DTS node, from the live node (see "In the
+  repo" below). Still missing before a first test: the user-space TEE client.
+  The `tzdev` port and the TEEGRIS node are done (below).
 
 ## tzdev (TEEGRIS kernel driver) port, 2026-12-24
 
@@ -157,6 +158,38 @@ Before loading it on the phone:
 - With SWD_PANIC_IS_CRITICAL a secure-world panic panics the kernel, so the
   first load should be on a tethered boot where a reboot is harmless.
 - Done (2026-12-27): the user-space side is pulled, see below.
+
+## In the repo (2026-12-27)
+
+The 2026-12-24 work above lived only in a local `linux/` tree. What the repo
+now carries:
+
+- `kernel/drivers/fingerprint/qbt2000-o1s.c`: one module, ported from
+  Samsung's `qbt2000_common.c` to current APIs (GPIO descriptors, devm,
+  `sysfs_emit`, const class). Same `/dev/qbt2000_fd`, `/dev/qbt2000_ipc`,
+  ioctl numbers and `/sys/class/fingerprint/fingerprint` attributes as stock,
+  so the stock HAL could use it. Changes from stock:
+  - no spidev node: on retail phones the secure world owns the SPI bus.
+  - no SPI pin states: stock retail builds skip them too.
+  - SPI clocks optional, because this port has no driver for the
+    0x1a330000 clock controller.
+  - no CPU boost and no debug timer.
+  Builds with 0 warnings at W=1.
+- `kernel/drivers/tzdev/tzdev-o1s-7.4.patch`: the tzdev port above as a
+  patch (253 lines, 12 files) over Samsung's source. Applied to a clean
+  checkout, it reproduces the 2026-12-24 tree exactly.
+- `tools/fingerprint/build-fp-modules.sh`: builds `qbt2000-o1s.ko` and
+  `tzdev.ko` against `linux/` into `artifacts/fp-modules/`. It needs a
+  Samsung kernel source for tzdev (`SAMSUNG_KERNEL=...`). Compile only.
+- `O1S_FINGERPRINT=1 tools/build.sh` adds the sensor node to the DTB: IPC
+  gpa1-3, WUHB gpa1-1, chip QBT2608, model G99X, the stock position string,
+  and S2MPS23 LDO24 (`VDD_BTP_1P8`, control register 0x5c) as its supply.
+  LDO24 support was added to `t2s_s2mps23_ldo25.c`. Without the switch the
+  DTB is byte-identical to before.
+
+Checked on the PC only: the modules build and the DTB variants compile.
+Nothing has been loaded on the phone. If it ever is, note the t2s result:
+LDO24 and the probe worked there, but the trusted app could not be loaded.
 
 ## Stock pull, 2026-12-27 (Miku-Picked UI on the phone, adb root, read-only)
 
