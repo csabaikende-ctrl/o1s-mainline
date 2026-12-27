@@ -196,6 +196,18 @@ PY
 R=$R bash "$ROOT/artifacts/units.sh"
 rm -f "$ROOT/artifacts/units.sh"
 
+# The rebind unit from rootfs.sh.in only re-binds a driver that is still
+# attached; after a pre-rootfs probe brcmfmac lets go of the PCIe device, so
+# Wi-Fi never came up on fresh images. Use the fixed script (the same drop-in
+# tools/fix-wireless-rebind.sh installs on a running phone).
+install -D -m755 "$ROOT/rootfs/o1s-wireless-rebind" $R/usr/local/bin/o1s-wireless-rebind
+mkdir -p $R/etc/systemd/system/o1s-wireless-rebind.service.d
+cat > $R/etc/systemd/system/o1s-wireless-rebind.service.d/20-fixed-rebind.conf <<'UNIT'
+[Service]
+ExecStart=
+ExecStart=/usr/local/bin/o1s-wireless-rebind
+UNIT
+
 # Grow the root filesystem to its block device: once on first boot, and
 # again whenever the Android helper app enlarged /data/o1s-linux/rootfs.img
 # (it leaves grow-on-boot next to the image; the loop device already has the
