@@ -191,6 +191,10 @@ for m in re.finditer(r"cat > (\$R/\S+) <<'(\w+)'\n(.*?)\n\2\n", src, re.S):
     path, tag, body = m.groups()
     if any(k in path for k in keep):
         out.append("mkdir -p \"$(dirname %s)\"\ncat > %s <<'%s'\n%s\n%s" % (path, path, tag, body, tag))
+        # The template's "chmod 755" lines are not heredocs and are not
+        # copied: make extracted helper scripts executable here.
+        if '/usr/local/bin/' in path or '/usr/local/sbin/' in path:
+            out.append("chmod 755 %s" % path)
 open(sys.argv[2], 'w').write('\n'.join(out) + '\n')
 PY
 R=$R bash "$ROOT/artifacts/units.sh"
