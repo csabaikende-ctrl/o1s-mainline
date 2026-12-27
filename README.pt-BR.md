@@ -49,7 +49,7 @@ deriva do [t2s-mainline-linux](https://github.com/jimmycarles9991-glitch/t2s-mai
 | Shell Denial Mobile, Phosh como alternativa | |
 | Apps Android e Google Play | Droidloom |
 | Steam (cliente nativo ARM64) | O Big Picture funciona |
-| Área de trabalho remota | wayvnc pelo USB ou Tailscale |
+| Área de trabalho remota | wayvnc: só na sessão Phosh, não inicia no Denial (sem suporte a virtual-pointer) |
 | Reiniciar para o Android / modo download | Nó `reboot-mode` na DT |
 | Vibração | Háptico MAX77705 pelo PWM do Exynos, veja [`docs/pt-BR/VIBRATOR.md`](docs/pt-BR/VIBRATOR.md) |
 

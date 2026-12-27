@@ -20,7 +20,7 @@ Linux ARM com o shell Denial Mobile.
 - Sensor hub: rotação automática, brilho automático, proximidade
 - Bateria, carregamento, limitação térmica (`o1s-thermald`)
 - Apps Android e Google Play (Droidloom), Steam (cliente nativo ARM64, Big Picture)
-- Acesso remoto: SSH, wayvnc pelo USB ou Tailscale
+- Acesso remoto: SSH pelo USB ou Tailscale. O wayvnc só funciona na sessão Phosh: no Denial ele sai ao iniciar ("Virtual Pointer protocol not supported by compositor") e reinicia em loop
 - Reiniciar para o Android e para o modo download (nó `reboot-mode` na DT)
 - Vibração: háptico MAX77705 pelo PWM do Exynos, com o gate de clock do PWM no PERIC0 ligado no
   boot ([`VIBRATOR.md`](VIBRATOR.md); confirmado com `tools/haptics/test-vibrator.sh` em 26/12/2026)

@@ -43,7 +43,7 @@ Linux's root filesystem comes from one of two places:
 | Denial Mobile shell, Phosh as fallback | |
 | Android apps and Google Play | Droidloom |
 | Steam (native ARM64 client) | Big Picture works; most Windows games won't (Vulkan is experimental) |
-| Remote desktop | wayvnc, over USB or Tailscale |
+| Remote desktop | wayvnc, only in the Phosh session (does not start under Denial); password in `artifacts/vnc-password.txt` on the build PC; Tailscale needs your own login (`sudo tailscale up`) |
 
 Not yet: microphone, cameras, modem (calls/SMS/mobile data), fingerprint.
 

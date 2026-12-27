@@ -10,7 +10,7 @@
    - `o1s.root=nbd` (tethered): `nbd-client` connects to `10.21.0.1:10809`, where the PC's `tools/tether-root.sh` serves the root image with `qemu-nbd` (writes go to a qcow2 overlay on the PC). Android's userdata is never touched.
    - `o1s.root=data` (native): loop-mounts `/data/o1s-linux/rootfs.img` from Android's f2fs userdata. The image is installed by the S21 Linux Helper app. This needs a ROM build without metadata encryption (`docs/ROM.md`).
    - Fallback: a `tmpfs` root streamed from the PC over TCP port `2324`.
-5. systemd starts the Denial Mobile shell (Phosh as fallback) on the phone screen. SSH, wayvnc and Tailscale are available for remote access.
+5. systemd starts the Denial Mobile shell (Phosh as fallback) on the phone screen. SSH and Tailscale are available for remote access; wayvnc only works in the Phosh session.
 6. Going back: a normal reboot (or the Reboot to Android app, via the `reboot-mode` DT node) starts Android again.
 
 ## Repository Layout

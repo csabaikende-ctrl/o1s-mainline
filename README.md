@@ -47,7 +47,7 @@ was derived from [t2s-mainline-linux](https://github.com/jimmycarles9991-glitch/
 | Denial Mobile shell, Phosh as fallback | |
 | Android apps and Google Play | Droidloom |
 | Steam (native ARM64 client) | Big Picture works |
-| Remote desktop | wayvnc over USB or Tailscale |
+| Remote desktop | wayvnc: only in the Phosh session, it does not start under Denial (no virtual-pointer support) |
 | Reboot to Android / download mode | reboot-mode DT node |
 | Vibrator | MAX77705 haptic over the Exynos PWM, see [`docs/VIBRATOR.md`](docs/VIBRATOR.md) |
 

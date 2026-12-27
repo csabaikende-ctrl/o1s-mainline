@@ -43,7 +43,7 @@ O sistema de arquivos raiz do Linux vem de um de dois lugares:
 | Shell Denial Mobile, Phosh como alternativa | |
 | Apps Android e Google Play | Droidloom |
 | Steam (cliente nativo ARM64) | O Big Picture funciona; a maioria dos jogos de Windows não (o Vulkan é experimental) |
-| Área de trabalho remota | wayvnc, pelo USB ou Tailscale |
+| Área de trabalho remota | wayvnc, só na sessão Phosh (não inicia no Denial); senha em `artifacts/vnc-password.txt` no PC de build; o Tailscale precisa do seu próprio login (`sudo tailscale up`) |
 
 Ainda não: microfone, câmeras, modem (chamadas/SMS/dados móveis), digital.
 
