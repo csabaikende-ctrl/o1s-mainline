@@ -31,8 +31,8 @@ adb shell 'getprop | grep -iE "tee|tz|fingerprint|biometric"' > "$OUT/props.txt"
 echo "== live device tree: qbt2000 node, its pin groups and regulator"
 # Plain /proc/device-tree reads; the stock DTS has unresolved phandles, the
 # running tree has the real GPIO banks and the VDD_BTP_1P8 supply.
-adb shell 'for n in $(find /proc/device-tree -type d -name "qbt2000*" 2>/dev/null); do echo "### $n"; for f in $n/*; do [ -f "$f" ] && { printf "%s: " "${f##*/}"; od -An -tx1 -v "$f" | tr -s " \n" " "; echo; }; done; done' > "$OUT/dt-qbt2000.txt" 2>&1 || true
-adb shell 'grep -rl "VDD_BTP_1P8" /proc/device-tree 2>/dev/null | head -5' > "$OUT/dt-btp-regulator.txt" 2>&1 || true
+adb shell 'for n in $(find /sys/firmware/devicetree/base -type d \( -iname "*qbt*" -o -iname "*fingerprint*" -o -iname "*btp*" \) 2>/dev/null); do echo "### $n"; for f in $n/*; do [ -f "$f" ] && { printf "%s: " "${f##*/}"; od -An -tx1 -v "$f" | tr -s " \n" " "; echo; }; done; done' > "$OUT/dt-qbt2000.txt" 2>&1 || true
+adb shell 'grep -rl "VDD_BTP_1P8" /sys/firmware/devicetree/base 2>/dev/null | head -5' > "$OUT/dt-btp-regulator.txt" 2>&1 || true
 
 echo "== init scripts that start TEE or fingerprint services"
 adb shell 'grep -lsiE "tzdaemon|tzts|teegris|/dev/tz|biometrics|fingerprint" /vendor/etc/init/*.rc /system/etc/init/*.rc /vendor/etc/init/hw/*.rc' | tr -d '\r' > "$OUT/rc-list.txt" || true
@@ -40,8 +40,8 @@ adb shell 'grep -lsiE "tzdaemon|tzts|teegris|/dev/tz|biometrics|fingerprint" /ve
 echo "== libraries and binaries those need"
 {
   cat "$OUT/rc-list.txt"
-  adb shell 'ls /vendor/lib64/libteecl.so /vendor/lib64/libbauth*.so /vendor/lib64/libtzsl*.so /vendor/lib64/libtees*.so /vendor/bin/tz* /vendor/bin/hw/*biometrics* /vendor/bin/hw/*fingerprint* 2>/dev/null' | tr -d '\r'
-  adb shell 'ls -d /vendor/tee /vendor/tee/driver 2>/dev/null' | tr -d '\r'
+  adb shell 'ls /vendor/lib64/libteecl.so /vendor/lib64/libbauth*.so /vendor/lib64/libtzsl*.so /vendor/lib64/libtees*.so /vendor/bin/tz* /vendor/bin/hw/*biometrics* /vendor/bin/hw/*fingerprint* 2>/dev/null' | tr -d '\r' || true
+  adb shell 'ls -d /vendor/tee /vendor/tee/driver 2>/dev/null' | tr -d '\r' || true
 } | sort -u > "$OUT/pull-list.txt"
 # Refuse anything outside /vendor and /system, whatever the lists say.
 while read -r f; do
@@ -50,7 +50,7 @@ while read -r f; do
     *) echo "skip (outside /vendor and /system): $f"; continue ;;
   esac
   mkdir -p "$OUT/files$(dirname "$f")"
-  adb pull "$f" "$OUT/files$(dirname "$f")/" >/dev/null 2>&1 || echo "could not pull $f"
+  adb pull "$f" "$OUT/files$(dirname "$f")/" </dev/null >/dev/null 2>&1 || echo "could not pull $f"
 done < "$OUT/pull-list.txt"
 
 echo "== done"

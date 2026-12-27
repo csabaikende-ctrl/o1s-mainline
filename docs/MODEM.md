@@ -111,15 +111,39 @@ secure monitor; everything else is a plain PMU register.
      area; the offset table and AP2CP_CFG write; two carve-outs (images in
      `cp_rmem`, IPC in `cp_rmem1`); secure boot modes 0/1/2/7 with the
      signature retry loop and the PKTPROC BAAW call; IRQ_CP2AP_ACTIVE = 3;
-     LCD status after boot; `ds_det` module parameter (default 0, single
-     SIM); the S21 channel table (with `umts_cass` and `ipc_loopback0`;
+     LCD status after boot; `ds_det` module parameter (default 1, dual
+     SIM, as stock sets on this model); the separate VSS secure check
+     (mode 12, `CONFIG_VERIFY_VSS`) that stock `cbd` uses; the S21 channel table (with `umts_cass` and `ipc_loopback0`;
      the Korea/US-only `smd4` and `umts_ciq0` are left out, as the vendor
      driver does on this model).
    - Not done: pktproc (mobile data needs it on the S21), LLC, crash dumps.
    - Probe makes no secure monitor call and does not power the CP; it reads
      the PMU and clears/unmasks the AP side of the mailbox.
-2. Pull from stock Lineage (adb root, read-only): the modem partition's
-   table of contents, and an strace of `cbd` booting the CP.
+2. **Partly done (2026-12-27)**, read-only over adb root on Lineage
+   (`artifacts/modem-stock/`, not in git):
+   - The modem image is the `radio` partition (70 MiB), not `modem`. Its
+     table of contents has the S8+ format (32-byte entries: name, file
+     offset, CP load address, size, CRC, index):
+
+     | entry | file offset | CP address | size |
+     |---|---|---|---|
+     | TOC | 0x0 | 0x4000_8000 | 0x410 |
+     | BOOT | 0x420 | 0x4000_0000 | 0x3b3c |
+     | MAIN | 0x3f60 | 0x4001_0000 | 0x3cf_fd70 |
+     | VSS | 0x3d0_3ce0 | 0x4d00_0000 | 0x55_0474 |
+     | NV | (from efs) | 0x49a0_0000 | 0x10_0000 |
+     | OFFSET | - | - | 0x8_0000 |
+     | INFO | 0x425_4160 | 0x4000_9000 | 0x2dc |
+
+     CP address 0x4000_0000 is the start of `cp_rmem`: VSS lands at
+     +0xd00_0000, which matches the carve-out layout, and NV at +0x9a0_0000.
+   - Stock `cbd` runs as root with `-t ss310 -P by-name/radio -bm -mm -B
+     umts_boot0 -D umts_ramdump0 -n /mnt/vendor/efs`. It loads in stages,
+     requests the secure check for BOOT/MAIN and then separately for VSS
+     (mode 12), and reads `nv_data.bin` from efs.
+   - Live state: mobile data runs through pktproc + DIT; `strace` is on the
+     ROM. Not done: a trace of `cbd` booting the CP. That needs a modem
+     restart on Android; the boot logs from the last phone boot are gone.
 3. On the phone: probe read-only, then boot the CP with `shannond`
    (AT and IPC only, no data).
 4. pktproc v2 for mobile data, then the ModemManager plugin from the S8+

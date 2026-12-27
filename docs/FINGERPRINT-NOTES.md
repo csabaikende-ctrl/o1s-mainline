@@ -156,5 +156,34 @@ Before loading it on the phone:
   (`<0 0x364 4>, <0 0x365 4>`).
 - With SWD_PANIC_IS_CRITICAL a secure-world panic panics the kernel, so the
   first load should be on a tethered boot where a reboot is harmless.
-- The user-space side (libteecl.so, tzdaemon and friends) still has to come
-  from tools/fingerprint/pull-stock-tee.sh.
+- Done (2026-12-27): the user-space side is pulled, see below.
+
+## Stock pull, 2026-12-27 (Miku-Picked UI on the phone, adb root, read-only)
+
+Saved in `artifacts/fingerprint-stock/<time>/` (Samsung files, not in git).
+`tools/fingerprint/pull-stock-tee.sh` stopped early on the first run (a
+missing glob failed the list under `pipefail`, and the DT search looked at
+`/proc/device-tree`, which toybox `find` does not walk); both are fixed.
+
+- Pulled: `tzdaemon`, `tzts_daemon`, `libteecl.so`, `libbauthserver.so`,
+  `libbauthtzcommon.so`, the Samsung fingerprint HAL
+  (`android.hardware.biometrics.fingerprint-service.samsung`), its init
+  scripts, and the trusted apps in `/vendor/tee` (36 files, plus 5 in
+  `/vendor/tee/driver`). The fingerprint TA is
+  `00000000-0000-0000-0000-46494e474502` ("FINGE\x02").
+- Device nodes on stock: `/dev/tzdev`, `/dev/tzirs`, `/dev/tziwshmem`,
+  `/dev/tziwsock`, `/dev/qbt2000_fd`, `/dev/qbt2000_ipc`. Modules: `tzdev`,
+  `qbt2000_spidev`, `fingerprint`, `fingerprint_sysfs`.
+- Start order (teegris_v4.rc): on post-fs start `tzdaemon`, wait for
+  `vendor.tzdaemon=Ready`, set `vendor.TEEGRIS.loaded`, start `tzts_daemon`,
+  wait for `vendor.tzts_daemon=Ready`. Both run as user system.
+- Live DT node `/samsung_mobile_device/qbt2000` (phandles resolved):
+  - chip id `QBT2608`, model info `G99X`
+  - `qcom,ipc-gpio` = gpa1-3 and `qcom,wuhb-gpio` = gpa1-1 (pinctrl@14EC0000,
+    function 0xf = interrupt; wuhb has pull-down)
+  - SPI pins gpp2-0..3 on pinctrl@10430000 (function 2 when on; off: CS
+    output high, the rest input with pull-down); the SPI is driven by the
+    secure world, not Linux
+  - clocks `gate_spi_clk` (0x6df) and `ipclk_spi` (0x6f1) on the
+    clock-controller at 0x1A330000
+  - supply `VDD_BTP_1P8` = S2MPS23 LDO24

@@ -172,6 +172,7 @@
  * cp_rmem1 (IPC 8 MiB, then PKTPROC 16 MiB, PKTPROC_UL, L2B, BTL).
  */
 #define SHM_BOOT_SIZE		0xd800000
+#define SHM_VSS_SIZE		0x800000
 #define SHM_IPC_SIZE		0x800000
 #define SHM_PKTPROC_OFFSET	0x800000
 #define SHM_PKTPROC_SIZE	0x1000000
@@ -182,6 +183,7 @@
 #define CP_BOOT_RE_INIT		2
 #define CP_BOOT_MODE_MANUAL	7
 #define CP_BOOT_EXT_BAAW	11
+#define CP_BOOT_MODE_VSS	12	/* stock cbd checks VSS on its own */
 #define MODE_CP_CHECK_CONTINUE	8
 #define CP_CHECK_SIGN_NOT_FINISH 0x100
 #define CP_SIGN_MAX_TRY		0x1000
@@ -1311,9 +1313,10 @@ static irqreturn_t cp_reset_req_irq(int irq, void *data)
 
 /* ------------------------------------------------------------ boot ioctls */
 
-static int ds_det;
+/* stock o1s_eur_openx: ro.vendor.multisim.simslotcount = 2 (pSIM + eSIM) */
+static int ds_det = 1;
 module_param(ds_det, int, 0644);
-MODULE_PARM_DESC(ds_det, "SIM slots for the CP: 0 single SIM, 1 dual SIM");
+MODULE_PARM_DESC(ds_det, "SIM slots for the CP: 0 single SIM, 1 dual SIM (default)");
 
 static int shn_modem_on(struct shannon *shn)
 {
@@ -1493,6 +1496,11 @@ static int shn_security_req(struct shannon *shn, void __user *arg)
 	case CP_BOOT_MODE_MANUAL:
 		p2 = shn->shm_phys + req.size_boot;
 		p3 = req.size_main;
+		break;
+	case CP_BOOT_MODE_VSS:
+		/* CONFIG_VERIFY_VSS: VSS size in the high half of p3 */
+		p2 = shn->shm_phys + req.size_boot;
+		p3 = ((unsigned long)SHM_VSS_SIZE << 32) | req.size_main;
 		break;
 	default:
 		dev_err(shn->dev, "security request: bad mode %u\n", req.mode);
