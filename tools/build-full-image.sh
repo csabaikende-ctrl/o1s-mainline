@@ -75,7 +75,7 @@ cat <<EOF
 Boot it tethered (your old image and overlay are not touched):
   sudo IMG=$IMG OVL=$OVL tools/tether-root.sh
 then Volume Up + Power on the phone, log in with your PIN, and in a second
-terminal install the on-phone parts (sensor hub, thermal, Bluetooth address,
+terminal install the on-phone parts (sensor hub, thermal, Wi-Fi fix, Bluetooth address,
 Steam, Vulkan):
   tools/setup.sh finish --all
 EOF

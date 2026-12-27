@@ -163,7 +163,8 @@ The SSH key, once (asks the phone user's PIN):
 ```
 
 After the first Linux boot, `finish` does the key plus the sensor hub, thermal
-throttling and Bluetooth address installers in one go:
+throttling, Wi-Fi/Bluetooth rebind fix and Bluetooth address installers in one
+go:
 
 ```powershell
 .\tools\windows\o1s.ps1 finish

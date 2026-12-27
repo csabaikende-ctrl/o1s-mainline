@@ -265,12 +265,12 @@ switch ($cmd) {
     }
     'finish' {
         # After the first Linux boot (tools/windows/setup.ps1 points here):
-        # key, sensor hub, thermal throttling, Bluetooth address.
+        # key, sensor hub, thermal throttling, Wi-Fi rebind fix, Bluetooth address.
         $rc = 0
         if (-not (Test-Path -LiteralPath $Key) -or -not (Test-Path -LiteralPath "$Key.pub")) { Fail "no SSH key $Key (run setup.ps1 or o1s.ps1 setup-key)" }
         & ssh -n -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes -i $Key $Phone true 2>$null
         if ($LASTEXITCODE -ne 0) { & $PSCommandPath setup-key; if ($LASTEXITCODE -ne 0) { Fail 'copying the key failed' } }
-        foreach ($c in 'install-sensorhub', 'install-thermald', 'install-bt-address') {
+        foreach ($c in 'install-sensorhub', 'install-thermald', 'fix-wireless-rebind', 'install-bt-address') {
             Write-Host "== $c (the phone's sudo password is your PIN)"
             & $PSCommandPath $c
             if ($LASTEXITCODE -ne 0) { Write-Host "o1s: $c failed (see above)" -ForegroundColor Yellow; $rc = 1 }

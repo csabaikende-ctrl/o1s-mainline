@@ -94,7 +94,8 @@ On Windows, run `tools\windows\setup.ps1` in PowerShell as administrator: it
 installs WSL2, Arch Linux, adb, the OpenSSH client and Python or usbipd-win, then
 runs `setup.sh` inside WSL (see [`docs/WINDOWS.md`](docs/WINDOWS.md)). After the
 phone's first Linux boot, `tools/setup.sh finish` (or `o1s.ps1 finish`) installs
-the sensor hub, thermal throttling and the Bluetooth address service.
+the sensor hub, thermal throttling, the Wi-Fi/Bluetooth rebind fix and the
+Bluetooth address service.
 
 > **Status:** new and only partly tested. The questions, the image checks and
 > the signed Arch Linux ARM download were tested; `setup.ps1` was tested in a

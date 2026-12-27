@@ -98,7 +98,8 @@ ele instala o WSL2, o Arch Linux, o adb, o cliente OpenSSH e o Python ou o
 usbipd-win, e depois roda o `setup.sh` dentro do WSL (veja
 [`docs/pt-BR/WINDOWS.md`](docs/pt-BR/WINDOWS.md)). Depois do primeiro boot do
 Linux no aparelho, `tools/setup.sh finish` (ou `o1s.ps1 finish`) instala o sensor
-hub, o controle térmico e o serviço de endereço Bluetooth.
+hub, o controle térmico, a correção do religamento do Wi-Fi/Bluetooth e o serviço
+de endereço Bluetooth.
 
 > **Status:** novo e só em parte testado. As perguntas, a checagem das imagens e
 > o download assinado do Arch Linux ARM foram testados; o `setup.ps1` foi testado

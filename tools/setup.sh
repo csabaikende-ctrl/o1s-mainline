@@ -22,7 +22,8 @@
 # Usage, from the repo root:
 #   tools/setup.sh            full setup (asks questions, then builds)
 #   tools/setup.sh finish     after the phone's first Linux boot: SSH key,
-#                             sensor hub, thermal throttling, Bluetooth address
+#                             sensor hub, thermal throttling, Wi-Fi rebind fix,
+#                             Bluetooth address
 #   tools/setup.sh finish --all   the same plus Steam and Vulkan (PanVK)
 #   tools/setup.sh check      only the PC checks and fixes
 #   tools/setup.sh --reset    forget answers and finished steps, then set up
@@ -506,7 +507,7 @@ EOF
   then hold Volume Up + Power on the phone. Log in with your PIN.
 
   After the first boot, with the disk server still running, in a second
-  terminal: tools/setup.sh finish   (SSH key, sensor hub, thermal, Bluetooth)
+  terminal: tools/setup.sh finish   (SSH key, sensor hub, thermal, Wi-Fi, Bluetooth)
 EOF
   else
     local nimg=$ROOT/artifacts/native/rootfs.img ngib=? nfree="twice the image size + 1"
@@ -559,6 +560,9 @@ do_finish() {
     note "skipping the sensor hub: no runtime (tools/pull-stock-files.sh lhd) or module"
   fi
   tools/install-thermald.sh || note "thermal throttling install failed"
+  # Images built before 2026-12-27 have the old rebind unit, which never
+  # brings Wi-Fi up after the pre-rootfs probe; harmless on newer images.
+  tools/fix-wireless-rebind.sh || note "Wi-Fi/Bluetooth rebind fix failed"
   tools/install-bt-address.sh || note "Bluetooth address service install failed"
   if [ "${1:-}" = --all ]; then
     head1 "Steam (native ARM64 client + x86 support, 30-60 min)"

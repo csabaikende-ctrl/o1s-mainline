@@ -171,7 +171,8 @@ A chave SSH, uma vez (pede o PIN do usuário do aparelho):
 ```
 
 Depois do primeiro boot do Linux, o `finish` faz a chave e os instaladores do
-sensor hub, do controle térmico e do endereço Bluetooth de uma vez:
+sensor hub, do controle térmico, da correção do religamento do Wi-Fi/Bluetooth
+e do endereço Bluetooth de uma vez:
 
 ```powershell
 .\tools\windows\o1s.ps1 finish
