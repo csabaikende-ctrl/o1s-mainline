@@ -215,13 +215,13 @@ ZR
 ln -sf ../zram-setup.service $R/etc/systemd/system/multi-user.target.wants/zram-setup.service
 cat > $R/etc/systemd/system/t2s-cpufreq.service <<'CF'
 [Unit]
-Description=T2S ACPM cpufreq v4 (first boot display-only live_dvfs=0; flip to 1 after on-device validation)
+Description=T2S ACPM cpufreq v4 (live DVFS, validated on the S21; tools/test-dvfs.sh disable for display-only)
 After=local-fs.target
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/sh -c 'insmod /usr/local/lib/t2s_acpm_cpufreq.ko live_dvfs=0 2>/dev/null || true; echo schedutil > /sys/devices/system/cpu/cpufreq/policy0/scaling_governor 2>/dev/null; echo schedutil > /sys/devices/system/cpu/cpufreq/policy4/scaling_governor 2>/dev/null; echo schedutil > /sys/devices/system/cpu/cpufreq/policy7/scaling_governor 2>/dev/null; echo 1560000 > /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq 2>/dev/null; echo 2288000 > /sys/devices/system/cpu/cpufreq/policy4/scaling_max_freq 2>/dev/null; echo 2608000 > /sys/devices/system/cpu/cpufreq/policy7/scaling_max_freq 2>/dev/null; true'
+ExecStart=/bin/sh -c 'insmod /usr/local/lib/t2s_acpm_cpufreq.ko live_dvfs=1 2>/dev/null || true; echo schedutil > /sys/devices/system/cpu/cpufreq/policy0/scaling_governor 2>/dev/null; echo schedutil > /sys/devices/system/cpu/cpufreq/policy4/scaling_governor 2>/dev/null; echo schedutil > /sys/devices/system/cpu/cpufreq/policy7/scaling_governor 2>/dev/null; echo 1560000 > /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq 2>/dev/null; echo 2288000 > /sys/devices/system/cpu/cpufreq/policy4/scaling_max_freq 2>/dev/null; echo 2608000 > /sys/devices/system/cpu/cpufreq/policy7/scaling_max_freq 2>/dev/null; cd /sys/devices/system/cpu/cpufreq; echo 1066000 > policy0/scaling_min_freq; echo 1040000 > policy4/scaling_min_freq; echo 1040000 > policy7/scaling_min_freq; echo 50000 > policy0/schedutil/rate_limit_us; echo 50000 > policy4/schedutil/rate_limit_us; echo 50000 > policy7/schedutil/rate_limit_us; true'
 
 [Install]
 WantedBy=multi-user.target

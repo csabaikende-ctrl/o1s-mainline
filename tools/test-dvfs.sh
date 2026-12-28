@@ -1,9 +1,10 @@
 #!/bin/bash
 # test-dvfs.sh - try live CPU DVFS on the running phone, then keep it.
 #
-# The image boots with display-only cpufreq (live_dvfs=0): every cluster is
-# held at its boot OPP (A55 1066, A78 1040, X1 1040 MHz), about a third of
-# the X1's top speed, which caps how fast Denial can produce frames. The
+# Images built before 2026-12-28 boot with display-only cpufreq (live_dvfs=0):
+# every cluster is held at its boot OPP (A55 1066, A78 1040, X1 1040 MHz),
+# about a third of the X1's top speed. Live DVFS has since been validated on
+# the S21 and newer images boot with it; "enable" updates an older image. The
 # S21+ port runs live DVFS (synchronous ACPM requests, 5 ms settle) with
 # schedutil and these ceilings; this applies the same on o1s.
 #
