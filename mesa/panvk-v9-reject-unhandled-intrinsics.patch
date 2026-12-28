@@ -1,0 +1,118 @@
+PanVK v9: reject shaders with untranslatable NIR intrinsics instead of crashing
+
+Release builds compile assert() out; an unhandled intrinsic left its
+destination unwritten and the backend crashed later, inside
+vkCreateGraphicsPipelines (Muck: dxvk-cs died holding a lock and the
+game hung while loading). Zero the destination, count the failure, and
+fail that shader with VK_ERROR_UNKNOWN, printing the first three
+offending shaders' NIR. Apply with: git apply in the PanVK source.
+
+diff --git a/src/panfrost/compiler/bifrost/bi_debug.c b/src/panfrost/compiler/bifrost/bi_debug.c
+index 1e8fa7e..483ade9 100644
+--- a/src/panfrost/compiler/bifrost/bi_debug.c
++++ b/src/panfrost/compiler/bifrost/bi_debug.c
+@@ -37,6 +37,7 @@ DEBUG_GET_ONCE_FLAGS_OPTION(bifrost_debug, "BIFROST_MESA_DEBUG",
+ 
+ unsigned bifrost_debug = 0;
+ __thread int bi_force_noopt = 0;
++__thread int bi_unhandled_intrinsics = 0;
+ 
+ void
+ bifrost_init_debug_options() {
+diff --git a/src/panfrost/compiler/bifrost/bi_debug.h b/src/panfrost/compiler/bifrost/bi_debug.h
+index 1f51c67..303885a 100644
+--- a/src/panfrost/compiler/bifrost/bi_debug.h
++++ b/src/panfrost/compiler/bifrost/bi_debug.h
+@@ -36,6 +36,8 @@ extern "C" {
+ extern unsigned bifrost_debug;
+ /* set by the driver around a compile: skip backend optimisations */
+ extern __thread int bi_force_noopt;
++/* counted by the compiler: NIR intrinsics it could not translate */
++extern __thread int bi_unhandled_intrinsics;
+ 
+ void bifrost_init_debug_options(void);
+ 
+diff --git a/src/panfrost/compiler/bifrost/bifrost_compile.c b/src/panfrost/compiler/bifrost/bifrost_compile.c
+index 63a4aae..3dcb5c1 100644
+--- a/src/panfrost/compiler/bifrost/bifrost_compile.c
++++ b/src/panfrost/compiler/bifrost/bifrost_compile.c
+@@ -2225,7 +2225,22 @@ bi_emit_intrinsic(bi_builder *b, nir_intrinsic_instr *instr)
+    default:
+       fprintf(stderr, "Unhandled intrinsic %s\n",
+               nir_intrinsic_infos[instr->intrinsic].name);
+-      assert(0);
++      /* Release builds compile assert() out and carried on with an
++       * unwritten destination, which crashed later in the backend. Give the
++       * destination a defined value and count the failure: the driver
++       * rejects the shader instead of emitting broken code. */
++      bi_unhandled_intrinsics++;
++      if (!bi_is_null(dst)) {
++         unsigned words = instr->def.num_components *
++                          DIV_ROUND_UP(instr->def.bit_size, 32);
++         bi_index zero[16];
++         if (words > ARRAY_SIZE(zero))
++            words = ARRAY_SIZE(zero);
++         for (unsigned i = 0; i < words; ++i)
++            zero[i] = bi_zero();
++         bi_emit_collect_to(b, dst, zero, words);
++      }
++      break;
+    }
+ }
+ 
+diff --git a/src/panfrost/vulkan/panvk_vX_shader.c b/src/panfrost/vulkan/panvk_vX_shader.c
+index 1ca09fb..ff43f9f 100644
+--- a/src/panfrost/vulkan/panvk_vX_shader.c
++++ b/src/panfrost/vulkan/panvk_vX_shader.c
+@@ -27,6 +27,7 @@
+ #include "util/mesa-blake3.h"
+ #include "util/shader_stats.h"
+ #include "util/u_dynarray.h"
++#include "util/u_atomic.h"
+ #include "nir_builder.h"
+ #include "nir_conversion_builder.h"
+ #include "nir_deref.h"
+@@ -1062,6 +1063,8 @@ panvk_lower_nir_io(nir_shader *nir)
+ 
+ /* bifrost compiler: per-thread switch to skip backend optimisations */
+ extern __thread int bi_force_noopt;
++/* bifrost compiler: per-thread count of untranslatable NIR intrinsics */
++extern __thread int bi_unhandled_intrinsics;
+ 
+ static bool
+ panvk_spill_noopt_enabled(void)
+@@ -1124,6 +1127,7 @@ panvk_compile_nir(struct panvk_device *dev, nir_shader *nir,
+       panvk_spill_noopt_enabled() ? nir_shader_clone(NULL, nir) : NULL;
+    const struct pan_compile_inputs input_saved = input;
+    const __typeof__(shader->info) info_saved = shader->info;
++   bi_unhandled_intrinsics = 0;
+    pan_shader_compile(nir, &input, &binary, &shader->info);
+    if (nir_retry && shader->info.tls_size) {
+       util_dynarray_fini(&binary);
+@@ -1136,6 +1140,26 @@ panvk_compile_nir(struct panvk_device *dev, nir_shader *nir,
+    }
+    ralloc_free(nir_retry);
+ 
++   if (bi_unhandled_intrinsics) {
++      /* The backend met NIR it cannot translate (see bi_emit_intrinsic).
++       * Fail this shader: the application gets an error for this pipeline
++       * instead of the driver crashing inside vkCreate*Pipelines. Print the
++       * first few offending shaders so the cause can be found. */
++      static int dumped;
++      if (p_atomic_inc_return(&dumped) <= 3) {
++         fprintf(stderr, "panvk: rejecting %s shader with %d unhandled "
++                 "intrinsic(s), final NIR:\n",
++                 mesa_shader_stage_name(nir->info.stage),
++                 bi_unhandled_intrinsics);
++         nir_print_shader(nir, stderr);
++      }
++      bi_unhandled_intrinsics = 0;
++      util_dynarray_fini(&binary);
++      return panvk_errorf(dev, VK_ERROR_UNKNOWN,
++                          "shader uses intrinsics the compiler cannot "
++                          "translate");
++   }
++
+    /* Propagate potential additional FAU values into the panvk info struct. */
+    /* FAU consts are pushed as 32bit values, but total_count is for 64bit
+     * ones. */

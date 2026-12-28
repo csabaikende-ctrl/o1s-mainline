@@ -38,6 +38,8 @@ build)
     phone_fail "panfrost submit path missing: apply mesa/panvk-v9-linux.patch to $SRC"
   grep -q "PAN_PROD_ID(9, 2, 2)" "$SRC/src/panfrost/model/pan_model.c" ||
     phone_fail "G78 model entry missing: run (cd $SRC && python3 $ROOT/mesa/patch_mesa_g78.py)"
+  grep -q bi_unhandled_intrinsics "$SRC/src/panfrost/vulkan/panvk_vX_shader.c" ||
+    phone_fail "shader safety net missing: (cd $SRC && git apply $ROOT/mesa/panvk-v9-reject-unhandled-intrinsics.patch)"
   pv check
   echo "== pushing source ($(du -sh --exclude=.git "$SRC" | cut -f1))"
   tar -C "$SRC" --exclude=.git -czf - . | ssh "${SSHOPT[@]}" "$PHONE" "rm -rf $WORK && mkdir -p $WORK/src && tar -xzf - -C $WORK/src"

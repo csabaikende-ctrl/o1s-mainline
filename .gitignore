@@ -50,6 +50,7 @@ inner14.sh
 # Mesa is a full upstream tree; only our G78 patch belongs in this repo.
 /mesa/*
 !/mesa/patch_mesa_g78.py
+!/mesa/panvk-v9-reject-unhandled-intrinsics.patch
 !/mesa/README.md
 !/mesa/README.pt-BR.md
 
