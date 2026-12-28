@@ -24,6 +24,8 @@ ARM with the Denial Mobile shell.
   the virtual pointer protocol, so wayvnc exits at start there
 - Reboot to Android from the app grid; download mode with `o1s-reboot download`
 - Vibrator: MAX77705 haptic over the Exynos PWM (`VIBRATOR.md`)
+- Windows games through Proton, DXVK and PanVK (experimental): Muck runs at 720p in exclusive
+  fullscreen with `disable-gpu-skinning=1` in its `boot.config`
 
 ## Built, not tested on the phone
 - Native install end to end on a ROM without metadata encryption (tested in an emulator and
@@ -35,7 +37,9 @@ ARM with the Denial Mobile shell.
 - Microphone (capture starves with `ERROR_OF_MIC`, also unsolved in the t2s port)
 - Cameras
 - Modem: calls, SMS, mobile data (`MODEM.md`)
-- Windows games through Proton and DXVK: Muck hangs in PanVK's shader compiler
+- PanVK limits for games: no geometry shaders, wrong compute results (Unity GPU skinning, DXVK's
+  fps counter), and 4 GB of GPU address space per app, so 1080p or windowed fullscreen in Muck
+  runs out of GPU memory
 
 ## Blockers
 - The stock Samsung EL2 hypervisor prevents KVM. Its early memory (`el2_earlymem`) is 20 MiB; Linux sees 6.9 GiB of the 8 GiB RAM.

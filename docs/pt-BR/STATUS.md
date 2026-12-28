@@ -24,6 +24,8 @@ ARM com o shell Denial Mobile.
   o protocolo de ponteiro virtual, então lá o wayvnc fecha ao iniciar
 - Reiniciar no Android pela grade de apps; modo download com `o1s-reboot download`
 - Vibração: háptico MAX77705 pelo PWM do Exynos (`VIBRATOR.md`)
+- Jogos de Windows pelo Proton, DXVK e PanVK (experimental): o Muck roda em 720p em tela cheia
+  exclusiva com `disable-gpu-skinning=1` no `boot.config` dele
 
 ## Compilado, não testado no aparelho
 - Instalação nativa de ponta a ponta numa ROM sem criptografia de metadados (testada num emulador
@@ -35,7 +37,9 @@ ARM com o shell Denial Mobile.
 - Microfone (a captura trava com `ERROR_OF_MIC`, também sem solução no port t2s)
 - Câmeras
 - Modem: chamadas, SMS, dados móveis (`../MODEM.md`, só em inglês)
-- Jogos de Windows pelo Proton e DXVK: o Muck trava no compilador de shaders do PanVK
+- Limites do PanVK em jogos: sem geometry shaders, resultados errados em compute (GPU skinning do
+  Unity, contador de fps do DXVK) e 4 GB de espaço de endereços da GPU por app, então o Muck em
+  1080p ou em tela cheia em janela fica sem memória de GPU
 
 ## Bloqueios
 - O hipervisor EL2 de fábrica da Samsung impede o KVM. A memória inicial dele (`el2_earlymem`) tem 20 MiB; o Linux enxerga 6,9 GiB dos 8 GiB de RAM.
