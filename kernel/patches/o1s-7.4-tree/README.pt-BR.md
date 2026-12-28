@@ -1,6 +1,6 @@
 # Mudanças na árvore do kernel (Linux 7.4)
 
-> 🇺🇸 [English](README.md)
+[English](README.md)
 
 O kernel usado nos builds do o1s é o Linux v7.4 mais estes patches. Aplique-os
 em ordem num checkout limpo do `v7.4`:

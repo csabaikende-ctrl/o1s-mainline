@@ -1,6 +1,6 @@
 # Architecture
 
-> 🇧🇷 [Português](pt-BR/ARCHITECTURE.md)
+[Português](pt-BR/ARCHITECTURE.md)
 
 ## Boot Flow
 1. Samsung S-Boot initializes DRAM, the EL3/EL2 firmware and the `s6e3fab` AMOLED panel (`1080x2400`, framebuffer at `0xfa000000`).
@@ -14,17 +14,17 @@
 6. Going back: a normal reboot (or the Reboot to Android app, via the `reboot-mode` DT node) starts Android again.
 
 ## Repository Layout
-- `bootloader/` — AArch64 boot stub (`stub.S`, `stub.c`, `stub.ld`) and Android boot image packer (`pack.py`).
-- `kernel/dts/exynos2100-o1s.dts` — Device tree for the Galaxy S21 (`SM-G991B`, `o1s`).
-- `kernel/patches/o1s-7.4-tree/` — The port as patches on Linux `v7.4` (see its README). The older numbered patches in `kernel/patches/` are from the 7.3 port and are kept for reference.
-- `kernel/drivers/` — Out-of-tree Exynos 2100 drivers (UFS, ACPM PMIC/regulators, USB2 PHY, backlight, MAX77705 MUIC, S2MPB02 torch, DisplayPort out, ABOX audio, cpufreq, clocks).
-- `kernel/config/` — Kernel config fragments merged by `tools/build.sh`.
-- `rootfs/` — Minimal PID 1 (`init.c`), the root selection script (`rootfs.sh.in`), and on-phone services (`o1s-thermald`, `o1s-bt-address`, `o1s-wireless-rebind`).
-- `helper-app/` — S21 Linux Helper (Android app, root helper script, ROM integration files).
-- `mesa/` — Mali-G78 patch for Mesa's Panfrost driver.
-- `tools/` — Build, flash-prep, tether, install and test scripts.
-- `firmware/` — List of the device firmware the image needs (no blobs committed).
-- `docs/` — Documentation, starting at `docs/INDEX.md`.
+- `bootloader/`: AArch64 boot stub (`stub.S`, `stub.c`, `stub.ld`) and Android boot image packer (`pack.py`).
+- `kernel/dts/exynos2100-o1s.dts`: Device tree for the Galaxy S21 (`SM-G991B`, `o1s`).
+- `kernel/patches/o1s-7.4-tree/`: The port as patches on Linux `v7.4` (see its README). The older numbered patches in `kernel/patches/` are from the 7.3 port and are kept for reference.
+- `kernel/drivers/`: Out-of-tree Exynos 2100 drivers (UFS, ACPM PMIC/regulators, USB2 PHY, backlight, MAX77705 MUIC, S2MPB02 torch, DisplayPort out, ABOX audio, cpufreq, clocks).
+- `kernel/config/`: Kernel config fragments merged by `tools/build.sh`.
+- `rootfs/`: Minimal PID 1 (`init.c`), the root selection script (`rootfs.sh.in`), and on-phone services (`o1s-thermald`, `o1s-bt-address`, `o1s-wireless-rebind`).
+- `helper-app/`: S21 Linux Helper (Android app, root helper script, ROM integration files).
+- `mesa/`: Mali-G78 patch for Mesa's Panfrost driver.
+- `tools/`: Build, flash-prep, tether, install and test scripts.
+- `firmware/`: List of the device firmware the image needs (no blobs committed).
+- `docs/`: Documentation, starting at `docs/INDEX.md`.
 
 ## Key Hardware Facts (`o1s`)
 - Display DDIC is `s6e3fab` (`s6e3fab_unbound1_a3_s0`, `1080x2400`, 60/120 Hz).

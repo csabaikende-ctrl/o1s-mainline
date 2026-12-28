@@ -1,6 +1,6 @@
 # Firmware (SM-G991B / o1s)
 
-> 🇺🇸 [English](README.md)
+[English](README.md)
 
 Nenhum blob proprietário é distribuído neste repositório. Eles vêm do seu
 próprio aparelho ou da sua própria cópia dos arquivos vendor originais. O

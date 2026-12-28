@@ -1,6 +1,6 @@
 # Usando as ferramentas no Windows (WSL2)
 
-> 🇺🇸 [English](../WSL.md)
+[English](../WSL.md)
 
 Os scripts de build e de tether em `tools/` são scripts bash para Linux. No
 Windows, eles rodam dentro do WSL2 (Subsistema do Windows para Linux), que é

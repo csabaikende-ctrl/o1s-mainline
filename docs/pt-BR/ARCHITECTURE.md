@@ -1,6 +1,6 @@
 # Arquitetura
 
-> 🇺🇸 [English](../ARCHITECTURE.md)
+[English](../ARCHITECTURE.md)
 
 ## Fluxo de boot
 1. O S-Boot da Samsung inicializa a DRAM, o firmware EL3/EL2 e o painel AMOLED `s6e3fab` (`1080x2400`, framebuffer em `0xfa000000`).
@@ -14,17 +14,17 @@
 6. Para voltar: um reboot normal (ou o app Reboot to Android, pelo nó `reboot-mode` da DT) inicia o Android de novo.
 
 ## Organização do repositório
-- `bootloader/` — Stub de boot AArch64 (`stub.S`, `stub.c`, `stub.ld`) e empacotador de imagem Android boot (`pack.py`).
-- `kernel/dts/exynos2100-o1s.dts` — Árvore de dispositivos do Galaxy S21 (`SM-G991B`, `o1s`).
-- `kernel/patches/o1s-7.4-tree/` — O porte como patches sobre o Linux `v7.4` (veja o README de lá). Os patches numerados mais antigos em `kernel/patches/` são do porte 7.3 e ficam como referência.
-- `kernel/drivers/` — Drivers Exynos 2100 fora da árvore (UFS, PMIC/reguladores ACPM, PHY USB2, luz de fundo, MUIC MAX77705, lanterna S2MPB02, saída DisplayPort, áudio ABOX, cpufreq, clocks).
-- `kernel/config/` — Fragmentos de config do kernel aplicados pelo `tools/build.sh`.
-- `rootfs/` — PID 1 mínimo (`init.c`), o script de escolha da raiz (`rootfs.sh.in`) e serviços do aparelho (`o1s-thermald`, `o1s-bt-address`, `o1s-wireless-rebind`).
-- `helper-app/` — S21 Linux Helper (app Android, script de helper com root, arquivos de integração com a ROM).
-- `mesa/` — Patch da Mali-G78 para o driver Panfrost do Mesa.
-- `tools/` — Scripts de build, preparação da gravação, tether, instalação e testes.
-- `firmware/` — Lista dos firmwares do aparelho de que a imagem precisa (nenhum blob no repositório).
-- `docs/` — Documentação, começando por `docs/INDEX.md` ([em português](INDEX.md)).
+- `bootloader/`: Stub de boot AArch64 (`stub.S`, `stub.c`, `stub.ld`) e empacotador de imagem Android boot (`pack.py`).
+- `kernel/dts/exynos2100-o1s.dts`: Árvore de dispositivos do Galaxy S21 (`SM-G991B`, `o1s`).
+- `kernel/patches/o1s-7.4-tree/`: O porte como patches sobre o Linux `v7.4` (veja o README de lá). Os patches numerados mais antigos em `kernel/patches/` são do porte 7.3 e ficam como referência.
+- `kernel/drivers/`: Drivers Exynos 2100 fora da árvore (UFS, PMIC/reguladores ACPM, PHY USB2, luz de fundo, MUIC MAX77705, lanterna S2MPB02, saída DisplayPort, áudio ABOX, cpufreq, clocks).
+- `kernel/config/`: Fragmentos de config do kernel aplicados pelo `tools/build.sh`.
+- `rootfs/`: PID 1 mínimo (`init.c`), o script de escolha da raiz (`rootfs.sh.in`) e serviços do aparelho (`o1s-thermald`, `o1s-bt-address`, `o1s-wireless-rebind`).
+- `helper-app/`: S21 Linux Helper (app Android, script de helper com root, arquivos de integração com a ROM).
+- `mesa/`: Patch da Mali-G78 para o driver Panfrost do Mesa.
+- `tools/`: Scripts de build, preparação da gravação, tether, instalação e testes.
+- `firmware/`: Lista dos firmwares do aparelho de que a imagem precisa (nenhum blob no repositório).
+- `docs/`: Documentação, começando por `docs/INDEX.md` ([em português](INDEX.md)).
 
 ## Fatos importantes do hardware (`o1s`)
 - O DDIC da tela é o `s6e3fab` (`s6e3fab_unbound1_a3_s0`, `1080x2400`, 60/120 Hz).

@@ -1,6 +1,6 @@
 # Using the tools from Windows (WSL2)
 
-> 🇧🇷 [Português](pt-BR/WSL.md)
+[Português](pt-BR/WSL.md)
 
 The build and tether scripts in `tools/` are Linux bash scripts. On Windows
 they run inside WSL2 (Windows Subsystem for Linux), which is a real Linux

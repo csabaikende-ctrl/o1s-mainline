@@ -14,7 +14,7 @@
   <img src="docs/screenshots/linux-01-phoc-starting-qemu.png" width="220" alt="Linux booting">
 </p>
 
-> ⚠️ **Experimental.** Only ever write the **recovery** partition (and, for the
+> **Experimental.** Only ever write the **recovery** partition (and, for the
 > native install, files inside Android's `/data`). Never write `sboot`, `pit`,
 > `modem`, `efs`, `sec_efs` or `cpefs`. Flash with
 > [Brokkr](https://github.com/Gabriel2392/brokkr-flash), **AP slot only**.
@@ -129,6 +129,8 @@ sudo O1S_USER=user O1S_PIN=<your-pin> tools/build-rootfs.sh # Arch Linux ARM roo
   root image (there is no default). Pick your own; for an image to share, use
   `tools/make-release-image.sh`, which removes it again.
 - `tools/check-host.sh` checks that the PC has everything first.
+- `sudo tools/build-full-image.sh` builds a root image with Denial, Droidloom and the G78
+  Mesa included, in `artifacts/full/` (the Mesa step takes several hours).
 - Firmware (Wi-Fi, Bluetooth, touch, audio DSP, sensor hub) must come from your
   own device or ROM. None is shipped: see [`firmware/README.md`](firmware/README.md).
 - The kernel patches are explained in

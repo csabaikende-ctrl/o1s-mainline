@@ -14,7 +14,7 @@
   <img src="docs/screenshots/linux-01-phoc-starting-qemu.png" width="220" alt="Linux iniciando">
 </p>
 
-> ⚠️ **Experimental.** Grave somente a partição **recovery** (e, na instalação
+> **Experimental.** Grave somente a partição **recovery** (e, na instalação
 > nativa, arquivos dentro do `/data` do Android). Nunca escreva em `sboot`,
 > `pit`, `modem`, `efs`, `sec_efs` ou `cpefs`. Grave com o
 > [Brokkr](https://github.com/Gabriel2392/brokkr-flash), **somente no slot AP**.
@@ -134,6 +134,8 @@ sudo O1S_USER=user O1S_PIN=<seu-pin> tools/build-rootfs.sh      # imagem raiz Ar
   imagem raiz (não existe padrão). Escolha o seu; para uma imagem que vai ser
   compartilhada, use `tools/make-release-image.sh`, que tira a senha de novo.
 - `tools/check-host.sh` confere antes se o PC tem tudo.
+- `sudo tools/build-full-image.sh` gera uma imagem raiz já com o Denial, o Droidloom e o
+  Mesa da G78, em `artifacts/full/` (a etapa do Mesa leva várias horas).
 - Os firmwares (Wi-Fi, Bluetooth, toque, DSP de áudio, sensor hub) precisam vir
   do seu próprio aparelho ou ROM. Nenhum é distribuído: veja
   [`firmware/README.pt-BR.md`](firmware/README.pt-BR.md).

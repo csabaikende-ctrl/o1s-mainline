@@ -1,6 +1,6 @@
 # Miku-Picked UI (Android 16) changes for the helper
 
-> 🇧🇷 [Português](pt-BR/ROM.md)
+[Português](pt-BR/ROM.md)
 
 The ROM side of the S21 Linux Helper lives on `picked-16` branches of two
 device tree forks:

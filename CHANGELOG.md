@@ -1,11 +1,9 @@
 # Changelog
 
-> 🇧🇷 [Português](CHANGELOG.pt-BR.md)
+[Português](CHANGELOG.pt-BR.md)
 
-All notable changes to this project will be documented in this file.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There are no
+releases yet.
 
 ## [Unreleased]
 
@@ -19,10 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Samsung sensor hub (SSP/BBD) driver with the stock `lhd` runtime: auto-rotate, auto-brightness, proximity.
 - Per-phone Bluetooth address from the serial number (`o1s-bt-address`), thermal throttling (`o1s-thermald`), charging limits, schedutil tuning.
 - Reboot to Android and to download mode via a `reboot-mode` DT node, plus a Reboot to Android app.
-- Vibrator: MAX77705 haptic over the Exynos PWM, with a duty limit and the PERIC0 PWM clock gate turned on at boot (not yet tested on the phone).
+- Vibrator: MAX77705 haptic over the Exynos PWM, with a duty limit and the PERIC0 PWM clock gate turned on at boot.
+- Xbox Wireless Controller over Bluetooth: `tools/controller/install-hid-microsoft.sh` fixes its HID descriptor (buttons and rumble).
+- `tools/setup.sh` and `tools/windows/setup.ps1`: one-command setup on Linux, WSL or Windows; native Windows tools for the tethered boot (`docs/WINDOWS.md`, not yet tested on a real PC).
 - Fingerprint research: qbt2000 and TEEGRIS `tzdev` ported to 7.4 (build only, blocked by EL3 firmware).
 - Emulator and QEMU test setups for the helper app and the native image; screenshots and a demo video in `docs/screenshots/`.
-- Docs: user guide, WSL2 guide for Windows (`docs/WSL.md`), vibrator and fingerprint notes.
+- Docs: user guide, WSL2 and Windows guides, vibrator, fingerprint and modem notes, Portuguese translations in `docs/pt-BR/`.
 
 ### Changed
 - The DVFS pitfall is resolved: synchronous ACPM DVFS with `schedutil` and a 50 ms rate limit.

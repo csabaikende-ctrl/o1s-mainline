@@ -1,6 +1,6 @@
 # S21 Linux: user guide
 
-> 🇧🇷 [Português](pt-BR/USER-GUIDE.md)
+[Português](pt-BR/USER-GUIDE.md)
 
 Mainline Linux 7.4 with Arch Linux ARM on the Galaxy S21 (SM-G991B, `o1s`),
 next to Android. This guide covers the current setup.
@@ -43,7 +43,8 @@ Linux's root filesystem comes from one of two places:
 | Denial Mobile shell, Phosh as fallback | |
 | Android apps and Google Play | Droidloom |
 | Steam (native ARM64 client) | Big Picture works; most Windows games won't (Vulkan is experimental) |
-| Remote desktop | wayvnc, only in the Phosh session (does not start under Denial); password in `artifacts/vnc-password.txt` on the build PC; Tailscale needs your own login (`sudo tailscale up`) |
+| Remote desktop | wayvnc, Phosh session only; its password is in `artifacts/vnc-password.txt` on the build PC. Tailscale needs your own login (`sudo tailscale up`) |
+| Vibrator | `tools/haptics/test-vibrator.sh`, see [`VIBRATOR.md`](VIBRATOR.md) |
 
 Not yet: microphone, cameras, modem (calls/SMS/mobile data), fingerprint.
 
@@ -141,14 +142,10 @@ parts; check whether you may redistribute them before publishing.
 - Charger current limits: `tools/charging/` (read-only check first).
 - Front camera bring-up: `tools/camera/run-cam-probe.sh` (read-only first).
 - Native boot: never tested on the phone yet.
-- G78 Mesa with the llvmpipe fallback: rerun `tools/mesa-g78-x11.sh`.
-- Boot shell race fix and the sensor hub module with the reset and power fixes: already
-  in the tether overlay and the native image (installed through QEMU on 2026-12-24). On
-  any other existing install run `tools/shell-fix/install-shell-fix.sh` and
-  `tools/sensorhub/install-sensorhub.sh`, then reboot (the loaded hub driver is never
-  unloaded).
-- Vibrator: works with a tethered recovery built after the PWM clock fix. Check it with
-  `tools/haptics/test-vibrator.sh`. See `VIBRATOR.md`.
+- Older installs: images built before the X11 Mesa, the boot shell race fix or the sensor
+  hub reset and power fixes get them with `tools/mesa-g78-x11.sh`,
+  `tools/shell-fix/install-shell-fix.sh` and `tools/sensorhub/install-sensorhub.sh`, then a
+  reboot (the loaded hub driver is never unloaded).
 - Fingerprint: kernel drivers build (qbt2000, tzdev), nothing installed. The t2s project
   found it blocked by EL3 firmware on the same chip; see `FINGERPRINT-NOTES.md`.
-- Microphone: not working yet (capture starves, parked upstream too).
+- Microphone: not working yet (capture starves, also unsolved in the t2s port).

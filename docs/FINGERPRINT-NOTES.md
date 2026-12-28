@@ -1,6 +1,6 @@
 # Fingerprint on the S21 (o1s): notes
 
-> 🇧🇷 [Português](pt-BR/FINGERPRINT-NOTES.md)
+[Português](pt-BR/FINGERPRINT-NOTES.md)
 
 Status: research only, most likely blocked (see below). The qbt2000 and tzdev
 modules build (`tools/fingerprint/build-fp-modules.sh`) and the sensor's DT

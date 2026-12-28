@@ -1,6 +1,6 @@
 # Armadilhas
 
-> 🇺🇸 [English](../PITFALLS.md)
+[English](../PITFALLS.md)
 
 Lições selecionadas e pegadinhas não óbvias de hardware/bring-up no `o1s` (SM-G991B).
 

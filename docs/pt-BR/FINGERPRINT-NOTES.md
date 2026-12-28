@@ -1,6 +1,6 @@
 # Digital no S21 (o1s): notas
 
-> 🇺🇸 [English](../FINGERPRINT-NOTES.md)
+[English](../FINGERPRINT-NOTES.md)
 
 Status: só pesquisa, muito provavelmente bloqueada (veja abaixo). Os módulos
 qbt2000 e tzdev compilam (`tools/fingerprint/build-fp-modules.sh`) e o nó do

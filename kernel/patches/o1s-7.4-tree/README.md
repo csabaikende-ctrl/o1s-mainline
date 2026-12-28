@@ -1,6 +1,6 @@
 # Kernel tree changes (Linux 7.4)
 
-> 🇧🇷 [Português](README.pt-BR.md)
+[Português](README.pt-BR.md)
 
 The kernel used for the o1s builds is Linux v7.4 plus these patches. Apply them
 in order on a clean `v7.4` checkout:

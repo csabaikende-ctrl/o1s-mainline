@@ -1,6 +1,6 @@
 # S21 Linux: guia do usuário
 
-> 🇺🇸 [English](../USER-GUIDE.md)
+[English](../USER-GUIDE.md)
 
 Linux mainline 7.4 com Arch Linux ARM no Galaxy S21 (SM-G991B, `o1s`), ao lado
 do Android. Este guia cobre a configuração atual.
@@ -43,7 +43,8 @@ O sistema de arquivos raiz do Linux vem de um de dois lugares:
 | Shell Denial Mobile, Phosh como alternativa | |
 | Apps Android e Google Play | Droidloom |
 | Steam (cliente nativo ARM64) | O Big Picture funciona; a maioria dos jogos de Windows não (o Vulkan é experimental) |
-| Área de trabalho remota | wayvnc, só na sessão Phosh (não inicia no Denial); senha em `artifacts/vnc-password.txt` no PC de build; o Tailscale precisa do seu próprio login (`sudo tailscale up`) |
+| Área de trabalho remota | wayvnc, só na sessão Phosh; a senha fica em `artifacts/vnc-password.txt` no PC de build. O Tailscale precisa do seu próprio login (`sudo tailscale up`) |
+| Vibração | `tools/haptics/test-vibrator.sh`, veja [`VIBRATOR.md`](VIBRATOR.md) |
 
 Ainda não: microfone, câmeras, modem (chamadas/SMS/dados móveis), digital.
 
@@ -147,17 +148,13 @@ Google Play; verifique se você pode redistribuí-los antes de publicar.
   só de leitura).
 - Câmera frontal: `tools/camera/run-cam-probe.sh` (primeiro só leitura).
 - Boot nativo: ainda nunca testado no aparelho.
-- Mesa da G78 com o fallback llvmpipe: rode de novo `tools/mesa-g78-x11.sh`.
-- Correção da corrida do shell no boot e o módulo do sensor hub com as
-  correções de reset e energia: já estão no overlay do tether e na imagem
-  nativa (instalados pelo QEMU em 2026-12-24). Em qualquer outra instalação,
-  rode `tools/shell-fix/install-shell-fix.sh` e
-  `tools/sensorhub/install-sensorhub.sh` e reinicie (o driver do hub nunca é
-  descarregado).
-- Vibração: funciona com um recovery tethered compilado depois da correção do
-  clock do PWM. Teste com `tools/haptics/test-vibrator.sh`. Veja [`VIBRATOR.md`](VIBRATOR.md).
+- Instalações antigas: imagens geradas antes do Mesa com X11, da correção da
+  corrida do shell no boot ou das correções de reset e energia do sensor hub
+  recebem essas mudanças com `tools/mesa-g78-x11.sh`,
+  `tools/shell-fix/install-shell-fix.sh` e `tools/sensorhub/install-sensorhub.sh`,
+  e depois um reinício (o driver do hub nunca é descarregado).
 - Digital: os drivers do kernel compilam (qbt2000, tzdev), nada é instalado.
   O projeto t2s descobriu que o firmware EL3 a bloqueia no mesmo chip; veja
   [`FINGERPRINT-NOTES.md`](FINGERPRINT-NOTES.md).
-- Microfone: ainda não funciona (a captura não recebe dados, parado no projeto
-  original também).
+- Microfone: ainda não funciona (a captura não recebe dados, também sem solução
+  no port t2s).

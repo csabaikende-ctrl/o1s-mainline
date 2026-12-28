@@ -1,6 +1,6 @@
 # Pitfalls
 
-> 🇧🇷 [Português](pt-BR/PITFALLS.md)
+[Português](pt-BR/PITFALLS.md)
 
 Curated lessons and non-obvious hardware/bring-up gotchas on `o1s` (SM-G991B).
 

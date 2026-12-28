@@ -235,8 +235,8 @@ and stub probes — that annotation discipline is itself worth keeping.
 ### 2.7 Storage (UFS)
 
 - **What:** out-of-tree `kernel/drivers/ufs/ufs-e2100-drv.c` (copied into
-  `drivers/ufs/host/` by the build; alternates `*.stride128-good` and
-  `*.final-candidate` kept in-tree) plus in-`0100` UFS core tweaks.
+  `drivers/ufs/host/` by the build; the older `*.stride128-good` and
+  `*.final-candidate` alternates are in the git history) plus in-`0100` UFS core tweaks.
 - **`o1s` status:** native root on `/dev/sda34` (ext4, 105 G). Boot-time
   `dme-set` UFS warnings appear benign. No post-fork upstream changes.
 

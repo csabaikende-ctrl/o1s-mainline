@@ -1,8 +1,8 @@
 # Vibrator (MAX77705 haptic, LRA)
 
-> 🇧🇷 [Português](pt-BR/VIBRATOR.md)
+[Português](pt-BR/VIBRATOR.md)
 
-Status: kernel and DT support written 2026-12-24; confirmed working on a real S21 on 2026-12-26 with `tools/haptics/test-vibrator.sh` (tested by selekt.wrx).
+Status: works on a real S21, tested by selekt.wrx with `tools/haptics/test-vibrator.sh`.
 
 ## Hardware (from the stock o1s DT, r22)
 

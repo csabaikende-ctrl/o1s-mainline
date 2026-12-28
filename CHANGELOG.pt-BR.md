@@ -1,11 +1,9 @@
 # Registro de mudanças
 
-> 🇺🇸 [English](CHANGELOG.md)
+[English](CHANGELOG.md)
 
-Todas as mudanças relevantes deste projeto são registradas neste arquivo.
-
-O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
-e este projeto adota o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Ainda não há
+versões lançadas.
 
 ## [Não lançado]
 
@@ -19,10 +17,12 @@ e este projeto adota o [Versionamento Semântico](https://semver.org/lang/pt-BR/
 - Driver do sensor hub da Samsung (SSP/BBD) com o runtime `lhd` original: rotação automática, brilho automático, proximidade.
 - Endereço Bluetooth próprio de cada aparelho, a partir do número de série (`o1s-bt-address`), limitação térmica (`o1s-thermald`), limites de carga, ajuste do schedutil.
 - Reiniciar para o Android e para o modo download por um nó `reboot-mode` na DT, mais um app Reboot to Android.
-- Vibração: háptico MAX77705 pelo PWM do Exynos, com limite de duty e o gate de clock do PWM no PERIC0 ligado no boot (ainda não testado no aparelho).
+- Vibração: háptico MAX77705 pelo PWM do Exynos, com limite de duty e o gate de clock do PWM no PERIC0 ligado no boot.
+- Controle Xbox Wireless via Bluetooth: `tools/controller/install-hid-microsoft.sh` corrige o descritor HID dele (botões e vibração).
+- `tools/setup.sh` e `tools/windows/setup.ps1`: configuração com um comando no Linux, no WSL ou no Windows; ferramentas nativas do Windows para o boot tethered (`docs/pt-BR/WINDOWS.md`, ainda não testadas num PC real).
 - Pesquisa da digital: qbt2000 e o `tzdev` do TEEGRIS portados para o 7.4 (só compilação, bloqueado pelo firmware EL3).
 - Ambientes de teste com emulador e QEMU para o app helper e a imagem nativa; capturas de tela e um vídeo de demonstração em `docs/screenshots/`.
-- Documentação: guia do usuário, guia do WSL2 para Windows (`docs/WSL.md`), notas da vibração e da digital, e traduções para o português em `docs/pt-BR/`.
+- Documentação: guia do usuário, guias do WSL2 e do Windows, notas da vibração, da digital e do modem, e traduções para o português em `docs/pt-BR/`.
 
 ### Alterado
 - A armadilha do DVFS está resolvida: DVFS síncrono do ACPM com `schedutil` e limite de taxa de 50 ms.
