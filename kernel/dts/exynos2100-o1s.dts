@@ -424,10 +424,10 @@ reserved-memory {
 		 * scanout, ufs/wifi DMA pools, kaslr, ram_base, ect, el2_earlymem
 		 * (1.42 GiB, stock hypervisor early memory - last big block, test
 		 * reclaiming it in a later build). */
-		/* #73: el2_earlymem RECLAIM test FAILED - #73 froze at the framebuffer
-		 * render exactly like #68: the stock EL2/hypervisor firmware is still
-		 * resident and owns this range. KEPT RESERVED permanently (unless we
-		 * ever take over EL2 ourselves). */
+		/* #73: freeing the whole 0x9a4a39000-0x9ffffffff range froze at the
+		 * framebuffer render like #68. That range included the real
+		 * el2_earlymem at its top, which the hypervisor owns; only that part
+		 * stays reserved now (see el2_earlymem below). */
 		/* iomem also shows reserved blocks at 84080000 (ramdisk the bootloader
 		 * loaded), 87fff000 (still unidentified) and 8b080000-8b11dfff.
 		 * [PROBE] 8b080000 is the DTB LK passes in x0 (the stock DTB), so it is
@@ -451,9 +451,14 @@ reserved-memory {
 			reg = <0x8 0x9a800000 0x0 0x02800000>;
 			no-map;
 		};
-		/* [LIVE] iomem reserved 0x9a4a39000-0x9ffffffff: el2_earlymem */
-		rsv_9a4a39000: rsv@9a4a39000 {
-			reg = <0x9 0xa4a39000 0x0 0x5b5c7000>;
+		/* el2_earlymem: the stock hypervisor's early memory. The stock o1s
+		 * device tree (reserved-memory/el2_earlymem, compatible "el2,uh")
+		 * places it at 0x9fec00000, 20 MiB, and reserves nothing else in
+		 * 0x9a4a39000-0x9ffffffff. The older 1.46 GiB reservation of that
+		 * whole range came from Android's /proc/iomem, which also lists the
+		 * Android kernel's own allocations as "reserved". */
+		el2_earlymem: el2-earlymem@9fec00000 {
+			reg = <0x9 0xfec00000 0x0 0x01400000>;
 			no-map;
 		};
 		/* [LIVE] framebuffer scanned out by DPP1: plain System RAM in iomem (inside bank 0xf0010000), so it

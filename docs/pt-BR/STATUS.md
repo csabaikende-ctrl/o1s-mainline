@@ -38,7 +38,7 @@ ARM com o shell Denial Mobile.
 - Jogos de Windows pelo Proton e DXVK: o Muck trava no compilador de shaders do PanVK
 
 ## Bloqueios
-- O hipervisor EL2 de fábrica da Samsung reserva cerca de 1,4 GiB de RAM (`el2_earlymem`) e impede o KVM.
+- O hipervisor EL2 de fábrica da Samsung impede o KVM. A memória inicial dele (`el2_earlymem`) tem 20 MiB; o Linux enxerga 6,9 GiB dos 8 GiB de RAM.
 - Digital: no mesmo chip, o projeto t2s viu que TAs TEEGRIS carregados de arquivo são rejeitados
   pela checagem ACSD do EL3 e que o barramento SPI da digital é protegido pelo TZASC
   (`FINGERPRINT-NOTES.md`).

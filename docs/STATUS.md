@@ -38,7 +38,7 @@ ARM with the Denial Mobile shell.
 - Windows games through Proton and DXVK: Muck hangs in PanVK's shader compiler
 
 ## Blockers
-- The stock Samsung EL2 hypervisor reserves about 1.4 GiB of RAM (`el2_earlymem`) and prevents KVM.
+- The stock Samsung EL2 hypervisor prevents KVM. Its early memory (`el2_earlymem`) is 20 MiB; Linux sees 6.9 GiB of the 8 GiB RAM.
 - Fingerprint: on the same chip, the t2s project found file-based TEEGRIS TAs rejected by the
   EL3 ACSD check and the fingerprint SPI bus guarded by the TZASC (`FINGERPRINT-NOTES.md`).
 - The native install needs a Miku-Picked UI build with `EXYNOS2100_METADATA_ENCRYPTION=false`
