@@ -93,6 +93,27 @@ The helper works without root on Miku-Picked UI builds that include it;
 on other ROMs it needs root (su). It refuses to run on any phone other than
 the S21 (o1s).
 
+### SSH into a native install
+
+Native Linux brings up the same USB network as the tethered boot: the phone
+is always `10.21.0.2`. Without `tether-root.sh` running, give the PC its
+address by hand, once per plug-in:
+
+1. Plug the phone in and find the new USB network interface (for example
+   `enp0s20u2`; the name depends on the port): `ip -br link`
+2. Keep NetworkManager off it: `sudo nmcli device set enp0s20u2 managed no`
+3. Give the PC its address:
+   `sudo ip addr add 10.21.0.1/24 dev enp0s20u2`, then
+   `sudo ip link set enp0s20u2 up`
+4. Log in: `ssh -i ~/.ssh/o1s_phone -o IdentitiesOnly=yes user@10.21.0.2`.
+   The native image was made from your tethered one, so your key already works.
+5. Finish the setup from the repository (SSH key, sensor hub, thermal, Wi-Fi,
+   Bluetooth): `tools/setup.sh finish`
+
+The address goes away when you unplug the phone or restart the PC. Once Wi-Fi
+works, SSH over Wi-Fi or Tailscale works too. On Windows: see "Native install:
+SSH from Windows" in `WINDOWS.md`.
+
 ## Everyday things
 
 - **PIN / sudo:** the PIN you chose is also the sudo password.

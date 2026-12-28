@@ -96,6 +96,28 @@ O helper funciona sem root nas builds da Miku-Picked UI que o incluem; em
 outras ROMs ele precisa de root (su). Ele se recusa a rodar em qualquer
 aparelho que não seja o S21 (o1s).
 
+### SSH numa instalação nativa
+
+O Linux nativo sobe a mesma rede USB do boot tethered: o aparelho é sempre
+`10.21.0.2`. Sem o `tether-root.sh` rodando, dê o endereço ao PC à mão, uma
+vez a cada vez que conectar o cabo:
+
+1. Conecte o aparelho e ache a nova interface de rede USB (por exemplo
+   `enp0s20u2`; o nome depende da porta): `ip -br link`
+2. Tire ela do NetworkManager: `sudo nmcli device set enp0s20u2 managed no`
+3. Dê o endereço ao PC:
+   `sudo ip addr add 10.21.0.1/24 dev enp0s20u2`, depois
+   `sudo ip link set enp0s20u2 up`
+4. Entre: `ssh -i ~/.ssh/o1s_phone -o IdentitiesOnly=yes user@10.21.0.2`.
+   A imagem nativa foi feita a partir da sua imagem tethered, então sua chave
+   já funciona.
+5. Termine a configuração pelo repositório (chave SSH, hub de sensores,
+   térmico, Wi-Fi, Bluetooth): `tools/setup.sh finish`
+
+O endereço some quando você desconecta o aparelho ou reinicia o PC. Quando o
+Wi-Fi funcionar, o SSH pelo Wi-Fi ou pelo Tailscale também funciona. No
+Windows: veja "Instalação nativa: SSH pelo Windows" no `WINDOWS.md`.
+
 ## No dia a dia
 
 - **PIN / sudo:** o PIN que você escolheu também é a senha do sudo.

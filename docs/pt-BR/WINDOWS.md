@@ -139,6 +139,40 @@ arquivos ao lado dela, `rootfs-o1s.img.ovl.idx` e `rootfs-o1s.img.ovl.dat`.
 - **manter as mudanças de vez:** `py C:\o1s\repo\tools\o1s-nbd-server.py merge C:\o1s\rootfs-o1s.img`
   grava-as na imagem e apaga o overlay
 
+## Instalação nativa: SSH pelo Windows
+
+Com o Linux instalado no aparelho (`USER-GUIDE.md`, "Instalação nativa") não
+há disco para servir, então o `o1s-tether.ps1` não é necessário. O aparelho
+continua subindo o mesmo adaptador de rede USB e é sempre `10.21.0.2`; dê o
+endereço ao PC à mão. Ainda não testado num PC de verdade.
+
+1. Dê boot no Linux do aparelho com o cabo USB conectado. No *Gerenciador de
+   Dispositivos* → *Adaptadores de rede* aparece um *UsbNcm Host Device*.
+2. No PowerShell **como administrador**, ache esse adaptador pelo endereço MAC
+   fixo e dê a ele o `10.21.0.1`:
+
+   ```powershell
+   $a = Get-NetAdapter | Where-Object MacAddress -eq '02-21-00-00-00-01'
+   New-NetIPAddress -InterfaceIndex $a.ifIndex -IPAddress 10.21.0.1 -PrefixLength 24
+   ```
+
+3. Entre (PowerShell normal serve):
+
+   ```powershell
+   ssh -i $env:USERPROFILE\.ssh\o1s_phone user@10.21.0.2
+   ```
+
+4. Termine a configuração (chave SSH, hub de sensores, térmico, Wi-Fi,
+   Bluetooth; pede o PIN do aparelho para o sudo):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File C:\o1s\repo\tools\windows\o1s.ps1 finish
+   ```
+
+Para tirar o endereço de novo (como administrador):
+`Remove-NetIPAddress -IPAddress 10.21.0.1 -Confirm:$false`. Quando o Wi-Fi
+funcionar, o SSH pelo Wi-Fi ou pelo Tailscale também funciona, sem o cabo.
+
 ## Todos os comandos pelo PowerShell: `o1s.ps1`
 
 O `tools\windows\o1s.ps1` é o ponto de entrada no Windows para todos os

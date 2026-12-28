@@ -134,6 +134,40 @@ files next to it, `rootfs-o1s.img.ovl.idx` and `rootfs-o1s.img.ovl.dat`.
 - **keep the changes for good:** `py C:\o1s\repo\tools\o1s-nbd-server.py merge C:\o1s\rootfs-o1s.img`
   writes them into the image and deletes the overlay
 
+## Native install: SSH from Windows
+
+With Linux installed on the phone (`USER-GUIDE.md`, "Native install") there is
+no disk to serve, so `o1s-tether.ps1` isn't needed. The phone still brings up
+the same USB network adapter and is always `10.21.0.2`; give the PC its address
+by hand. Not tested on a real PC yet.
+
+1. Boot the phone into Linux with the USB cable plugged in. In *Device Manager*
+   → *Network adapters* a *UsbNcm Host Device* appears.
+2. In PowerShell **as administrator**, find that adapter by its fixed MAC
+   address and give it `10.21.0.1`:
+
+   ```powershell
+   $a = Get-NetAdapter | Where-Object MacAddress -eq '02-21-00-00-00-01'
+   New-NetIPAddress -InterfaceIndex $a.ifIndex -IPAddress 10.21.0.1 -PrefixLength 24
+   ```
+
+3. Log in (normal PowerShell is fine):
+
+   ```powershell
+   ssh -i $env:USERPROFILE\.ssh\o1s_phone user@10.21.0.2
+   ```
+
+4. Finish the setup (SSH key, sensor hub, thermal, Wi-Fi, Bluetooth; asks the
+   phone's PIN for sudo):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File C:\o1s\repo\tools\windows\o1s.ps1 finish
+   ```
+
+To remove the address again (as administrator):
+`Remove-NetIPAddress -IPAddress 10.21.0.1 -Confirm:$false`. Once Wi-Fi works,
+SSH over Wi-Fi or Tailscale works too, without the cable.
+
 ## All commands from PowerShell: `o1s.ps1`
 
 `tools\windows\o1s.ps1` is the Windows entry point for every o1s command. Run
