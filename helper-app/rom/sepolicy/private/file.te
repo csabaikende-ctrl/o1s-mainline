@@ -1,1 +1,3 @@
-type o1s_linux_data_file, file_type, data_file_type, core_data_file_type;
+# mlstrustedobject: the app runs with per-user MLS categories (s0:c512,c768),
+# so without it every write into incoming/ fails the MLS constraint.
+type o1s_linux_data_file, file_type, data_file_type, core_data_file_type, mlstrustedobject;
