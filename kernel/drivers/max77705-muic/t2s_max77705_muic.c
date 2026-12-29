@@ -93,6 +93,7 @@ struct t2s_muic {
 	bool src_cap_pending;
 	bool contract_done;
 	bool vdm_started;
+	bool dp_hpd;		/* sink HPD from the last DP Status/Attention */
 	u8 dp_pin;		/* selected DP pin assignment letter */
 	struct delayed_work poll_work;
 	struct work_struct pd_work;
@@ -235,9 +236,19 @@ static const char *t2s_muic_op_name(u8 op)
 	}
 }
 
-/* PD event work: SourceCap arrived -> fetch caps, select PDO1. */
 static void t2s_muic_dp_notify(void);
 
+/* Track the sink's HPD bit (DP Status VDO bit 7) and report changes. */
+static void t2s_muic_set_hpd(struct t2s_muic *m, bool hpd)
+{
+	if (m->dp_hpd == hpd)
+		return;
+	m->dp_hpd = hpd;
+	dev_info(&m->i2c->dev, "DP HPD %s\n", hpd ? "high" : "low");
+	t2s_muic_dp_notify();
+}
+
+/* PD event work: SourceCap arrived -> fetch caps, select PDO1. */
 static void t2s_muic_pd_work(struct work_struct *work)
 {
 	struct t2s_muic *m = container_of(work, struct t2s_muic, pd_work);
@@ -441,7 +452,7 @@ static void t2s_muic_vdm_run(struct t2s_muic *m)
 		ret = t2s_muic_vdm_fetch(m, MUIC_VDM_DP_CONFIGURE, resp);
 		dev_info(&m->i2c->dev, "DP ALT MODE CONFIGURED pin %c (fetch ret %d)\n",
 			 m->dp_pin, ret);
-		t2s_muic_dp_notify();
+		t2s_muic_set_hpd(m, (status_vdo >> 7) & 1);
 	}
 }
 
@@ -462,6 +473,7 @@ static void t2s_muic_attn_work(struct work_struct *work)
 	dev_info(&m->i2c->dev, "DP Attention Status=0x%08x conn=%d en=%d multi=%d HPD=%d IRQ=%d\n",
 		 st, st & 3, (st >> 3) & 1, (st >> 4) & 1, (st >> 7) & 1,
 		 (st >> 8) & 1);
+	t2s_muic_set_hpd(m, (st >> 7) & 1);
 }
 
 /* Shared event dispatch: called from threaded IRQ and from poll work
@@ -534,7 +546,7 @@ static bool t2s_muic_dispatch(struct t2s_muic *m)
 			dev_info(&m->i2c->dev, "CC detach, reset PD state\n");
 			m->contract_done = false;
 			m->vdm_started = false;
-			t2s_muic_dp_notify();
+			t2s_muic_set_hpd(m, false);
 		}
 	}
 	return handled;
@@ -638,7 +650,9 @@ extern void t2s_dp_ext_hotplug(void) __attribute__((weak));
 
 bool t2s_muic_dp_connected(void)
 {
-	return t2s_muic_inst && t2s_muic_inst->contract_done;
+	/* A PD contract alone (any USB-C charger or PC port) is not a
+	 * monitor: report DP only while the sink signals HPD. */
+	return t2s_muic_inst && t2s_muic_inst->dp_hpd;
 }
 EXPORT_SYMBOL_GPL(t2s_muic_dp_connected);
 
